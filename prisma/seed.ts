@@ -119,7 +119,7 @@ async function main() {
   const V: Record<string, { id: number; courts: Record<string, number> }> = {};
   const allCourts: { id: number; venueId: number; slug: string }[] = [];
   for (const v of vdefs) {
-    const venue = await db.venue.create({ data: { ownerId: owners[v.owner].id, name: v.name, area: v.area, address: v.address, premium: v.premium, proActive: v.pro } });
+    const venue = await db.venue.create({ data: { ownerId: owners[v.owner].id, name: v.name, area: v.area, address: v.address, premium: v.premium, proActive: v.pro, approved: true } });
     V[v.name] = { id: venue.id, courts: {} };
     for (const [cname, price, slug] of v.courts) {
       const c = await db.court.create({ data: { venueId: venue.id, sportId: sports[slug].id, name: cname, pricePerHour: price } });

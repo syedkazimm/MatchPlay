@@ -26,7 +26,8 @@ npm run dev              # http://localhost:3000
 One website, three interfaces. The account decides which one opens.
 
 - **Players** create their own account at `/signup` (name, email, area, password), then rate themselves.
-- **Venue owners and the admin** are provisioned, not self-service. Admin: set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (12+ characters); it is created on first start.
+- **Venue owners** choose "I run a venue" at `/signup` (their details plus the venue's name and address) and can add courts straight away. The venue stays hidden from players until an admin approves it under **Admin ▸ Venues**.
+- **The admin** account is provisioned, not self-service: set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (12+ characters); it is created on first start.
 - **Admin ▸ Signups** shows total player signups, today, last 7 days, a 30-day chart, by area and the latest sign-ups. Only accounts made through the public sign-up page count, so the number starts at zero at launch. Seeded demo players are not counted.
 
 Demo accounts (only exist after `npm run seed`), all with password `playdemo`: `hamza@matchplay.test` (player), `tariq@matchplay.test` (venue), `admin@matchplay.test` (admin). To show two roles at once use a private window.

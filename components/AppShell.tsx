@@ -21,12 +21,14 @@ const NAV: Record<Role, NavItem[]> = {
   ],
   VENUE: [
     { href: "/venue/dashboard", label: "Dashboard" },
+    { href: "/venue/courts", label: "Courts" },
     { href: "/venue/calendar", label: "Court calendar" },
     { href: "/venue/pro", label: "Venue Pro" },
   ],
   ADMIN: [
     { href: "/admin/revenue", label: "Revenue" },
     { href: "/admin/signups", label: "Signups" },
+    { href: "/admin/venues", label: "Venues" },
     { href: "/admin/sports", label: "Sports and unlocks" },
   ],
 };

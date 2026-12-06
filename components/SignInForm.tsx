@@ -21,7 +21,7 @@ export default function SignInForm() {
         <button className="btn btn-primary w-full" disabled={pending}>{pending ? "Signing in" : "Sign in"}</button>
       </form>
       <p className="mt-5 border-t border-line pt-4 text-center">
-        New to MatchPlay? <Link href="/signup" className="font-bold text-court underline">Create a player account</Link>
+        New to MatchPlay? <Link href="/signup" className="font-bold text-court underline">Create an account</Link>
       </p>
     </div>
   );

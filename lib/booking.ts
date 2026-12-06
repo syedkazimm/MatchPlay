@@ -23,7 +23,8 @@ export async function createGame(o: {
   maxRating: number;
   capacity: number;
 }) {
-  const court = await db.court.findUniqueOrThrow({ where: { id: o.courtId } });
+  const court = await db.court.findUniqueOrThrow({ where: { id: o.courtId }, include: { venue: true } });
+  if (!court.venue.approved) throw new Error("This venue has not been approved yet");
   const slot = await ensureSlot(o.courtId, o.startsAt);
   if (slot.status !== "free") throw new Error("That slot is already taken");
   await db.slot.update({ where: { id: slot.id }, data: { status: "held" } });

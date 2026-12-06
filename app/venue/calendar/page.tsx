@@ -3,6 +3,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { getNow } from "@/lib/demo";
 import { postSlot } from "@/app/actions";
+import { topUpSlots } from "@/lib/slots";
 import { A } from "@/lib/assumptions";
 import { rs, karachiHour } from "@/lib/format";
 
@@ -12,9 +13,10 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
   const sp = await searchParams;
   const me = await requireRole("VENUE");
   const now = await getNow();
-  const courts = await db.court.findMany({ where: { venue: { ownerId: me.id } }, include: { sport: true }, orderBy: { id: "asc" } });
+  const courts = await db.court.findMany({ where: { venue: { ownerId: me.id } }, include: { sport: true, venue: true }, orderBy: { id: "asc" } });
   const court = courts.find((c) => c.id === Number(sp.court)) ?? courts[0];
-  if (!court) return <p className="text-muted">No courts yet.</p>;
+  if (!court) return <p className="text-muted">No courts yet. <Link href="/venue/courts" className="font-bold text-court underline">Add a court</Link> to get a calendar.</p>;
+  await topUpSlots(courts.map((c) => c.id), now);
   const slots = await db.slot.findMany({ where: { courtId: court.id, startsAt: { gte: new Date(now.getTime() - 24 * 36e5) } }, include: { games: { include: { players: true } }, bookings: true }, orderBy: { startsAt: "asc" } });
   const dayKey = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: A.timezone });
   const days = [...new Set(slots.map((s) => dayKey(s.startsAt)))].slice(0, 7);
@@ -49,11 +51,11 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
                   if (booking?.source === "MATCHPLAY") return <td key={d}><div className="rounded bg-court px-1 py-2 text-xs font-bold text-white">MatchPlay<br />{rs(booking.amount)}</div></td>;
                   if (g && g.status === "open") return <td key={d}><div className="rounded border border-ink bg-ball px-1 py-2 text-xs font-bold">Open {g.players.length}/{g.capacity}</div></td>;
                   if (s.status === "booked") return <td key={d}><div className="rounded bg-line px-1 py-2 text-xs font-bold">Walk-in</div></td>;
-                  const past = s.startsAt.getTime() < now.getTime() + 4 * 36e5;
+                  const past = !court.venue.approved || s.startsAt.getTime() < now.getTime() + 4 * 36e5;
                   return (
                     <td key={d}>
                       <form action={postSlot.bind(null, s.id, court.sport.slug === "futsal" ? 10 : court.sport.slug === "box-cricket" ? 12 : 4, 1.5, 4.5)}>
-                        <button disabled={past} title={s.isPeak ? "Peak slot" : "Off-peak slot"} className={`w-full rounded border border-dashed px-1 py-2 text-xs font-bold hover:bg-court-tint disabled:opacity-30 ${s.isPeak ? "border-muted text-muted" : "border-sand bg-sand-tint text-sand"}`}>
+                        <button disabled={past} title={!court.venue.approved ? "Available once your venue is approved" : s.isPeak ? "Peak slot" : "Off-peak slot"} className={`w-full rounded border border-dashed px-1 py-2 text-xs font-bold hover:bg-court-tint disabled:opacity-30 ${s.isPeak ? "border-muted text-muted" : "border-sand bg-sand-tint text-sand"}`}>
                           {s.isPeak ? "Peak" : "Off-peak"}<br /><span className="text-court">Post slot</span>
                         </button>
                       </form>

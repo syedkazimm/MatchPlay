@@ -78,6 +78,7 @@ model Venue {
   address   String
   premium   Boolean @default(false)
   proActive Boolean @default(false)
+  approved  Boolean @default(false) // admin must approve before players can see or book it
   owner     User    @relation(fields: [ownerId], references: [id])
   courts    Court[]
   games     Game[]

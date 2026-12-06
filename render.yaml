@@ -1,4 +1,4 @@
-# Render Blueprint: one web service, one Postgres database, one cron job.
+# Render Blueprint: one web service and one Postgres database.
 # Deploy: push this folder to GitHub, then Render > New > Blueprint > pick the repo.
 databases:
   - name: matchplay-db
@@ -29,19 +29,3 @@ services:
         sync: false       # you will be asked for this in the dashboard
       - key: ADMIN_PASSWORD
         sync: false       # at least 12 characters
-      - key: CRON_SECRET
-        generateValue: true
-
-  - type: cron
-    name: matchplay-sweep
-    runtime: node
-    plan: starter
-    region: singapore
-    schedule: "*/15 * * * *"
-    buildCommand: echo "nothing to build"
-    startCommand: curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" "http://$APP_URL/api/cron/sweep"
-    envVars:
-      - key: CRON_SECRET
-        fromService: { type: web, name: matchplay, envVarKey: CRON_SECRET }
-      - key: APP_URL
-        fromService: { type: web, name: matchplay, property: hostport }

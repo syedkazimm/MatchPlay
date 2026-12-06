@@ -14,6 +14,7 @@ import {
   advanceTime, createGame, joinAndPay, leaveGame, submitScore, opponentRespond,
 } from "@/lib/booking";
 import { ratingFromAssessment } from "@/lib/rating";
+import { topUpSlots } from "@/lib/slots";
 
 type Method = "JAZZCASH" | "EASYPAISA";
 const refresh = () => revalidatePath("/", "layout");
@@ -35,33 +36,49 @@ export async function signOut() {
   redirect("/");
 }
 
-// ---------- player sign-up ----------
-export type SignUpState = { error: string; values: { name: string; email: string; area: string; phone: string } };
+// ---------- sign-up (player or venue) ----------
+export type SignUpState = {
+  error: string;
+  values: { type: "PLAYER" | "VENUE"; name: string; email: string; area: string; phone: string; venueName: string; address: string };
+};
 
 export async function signUp(_prev: SignUpState, fd: FormData): Promise<SignUpState> {
+  const type = fd.get("type") === "VENUE" ? "VENUE" : "PLAYER";
   const values = {
+    type,
     name: String(fd.get("name") ?? "").trim(),
     email: String(fd.get("email") ?? "").trim().toLowerCase(),
     area: String(fd.get("area") ?? ""),
     phone: String(fd.get("phone") ?? "").trim(),
-  };
+    venueName: String(fd.get("venueName") ?? "").trim(),
+    address: String(fd.get("address") ?? "").trim(),
+  } satisfies SignUpState["values"];
   const password = String(fd.get("password") ?? "");
   const fail = (error: string) => ({ error, values });
   if (values.name.length < 2) return fail("Please enter your name.");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) return fail("Please enter a valid email address.");
-  if (!(A.areas as readonly string[]).includes(values.area)) return fail("Please choose your area.");
+  if (!(A.areas as readonly string[]).includes(values.area)) return fail(type === "VENUE" ? "Please choose the venue's area." : "Please choose your area.");
   if (values.phone && !/^[0-9+\-\s]{7,20}$/.test(values.phone)) return fail("That phone number doesn't look right.");
+  if (type === "VENUE") {
+    if (values.venueName.length < 2) return fail("Please enter the venue's name.");
+    if (values.address.length < 5) return fail("Please enter the venue's address.");
+    if (!values.phone) return fail("Please enter a phone number so we can reach you about approval.");
+  }
   if (password.length < 8) return fail("Use a password of at least 8 characters.");
   if (await db.user.findUnique({ where: { email: values.email } })) return fail("An account with that email already exists. Try signing in.");
   let user;
   try {
-    user = await db.user.create({ data: { ...values, role: "PLAYER", passwordHash: hashPassword(password), selfSignup: true } });
+    user = await db.$transaction(async (tx) => {
+      const u = await tx.user.create({ data: { name: values.name, email: values.email, area: values.area, phone: values.phone, role: type, passwordHash: hashPassword(password), selfSignup: true } });
+      if (type === "VENUE") await tx.venue.create({ data: { ownerId: u.id, name: values.venueName, area: values.area, address: values.address } });
+      return u;
+    });
   } catch {
     return fail("An account with that email already exists. Try signing in."); // lost a race with another sign-up
   }
   await startSession(user.id);
   refresh();
-  redirect("/onboarding");
+  redirect(type === "VENUE" ? "/venue/dashboard" : "/onboarding");
 }
 
 // ---------- demo controls ----------
@@ -206,5 +223,47 @@ export async function addSignupAction(sportId: number, area: string, n: number) 
   const row = await db.sportSignup.findFirst({ where: { sportId, area } });
   if (row) await db.sportSignup.update({ where: { id: row.id }, data: { count: { increment: n } } });
   else await db.sportSignup.create({ data: { sportId, area, count: n } });
+  refresh();
+}
+
+// ---------- venue: courts ----------
+export type CourtState = { error: string };
+
+export async function addCourt(_prev: CourtState, fd: FormData): Promise<CourtState> {
+  const me = await requireRole("VENUE");
+  const venue = await db.venue.findFirst({ where: { ownerId: me.id } });
+  if (!venue) return { error: "No venue found on your account." };
+  const name = String(fd.get("name") ?? "").trim();
+  const sportId = Number(fd.get("sportId"));
+  const price = Math.round(Number(fd.get("price")));
+  const sport = await db.sport.findFirst({ where: { id: sportId, active: true } });
+  if (name.length < 1 || name.length > 40) return { error: "Give the court a short name, for example Court 1." };
+  if (!sport) return { error: "Choose a sport." };
+  if (!Number.isFinite(price) || price < 500 || price > 100000) return { error: "Enter the price per hour in rupees (500 to 100,000)." };
+  if (await db.court.findFirst({ where: { venueId: venue.id, name } })) return { error: "You already have a court with that name." };
+  const court = await db.court.create({ data: { venueId: venue.id, sportId: sport.id, name, pricePerHour: price } });
+  await topUpSlots([court.id], await getNow());
+  refresh();
+  return { error: "" };
+}
+
+// ---------- admin: venue approval ----------
+export async function setVenueApproval(venueId: number, approved: boolean) {
+  await requireRole("ADMIN");
+  await db.venue.update({ where: { id: venueId }, data: { approved } });
+  refresh();
+}
+
+/** Rejects a venue that was never approved: removes it, its courts and slots, and the owner's account. */
+export async function rejectVenue(venueId: number) {
+  await requireRole("ADMIN");
+  const venue = await db.venue.findUniqueOrThrow({ where: { id: venueId } });
+  if (venue.approved) throw new Error("Only pending venues can be rejected");
+  await db.$transaction(async (tx) => {
+    await tx.slot.deleteMany({ where: { court: { venueId } } });
+    await tx.court.deleteMany({ where: { venueId } });
+    await tx.venue.delete({ where: { id: venueId } });
+    if (!(await tx.venue.count({ where: { ownerId: venue.ownerId } }))) await tx.user.delete({ where: { id: venue.ownerId } });
+  });
   refresh();
 }
