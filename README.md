@@ -1,0 +1,64 @@
+# MatchPlay · Find your game
+
+Skill-based matchmaking and court booking for any sport in Karachi. Demo web app (mobile-first, PWA-ready).
+Players join fair games, prepay their share (mock JazzCash / Easypaisa), the court is auto-booked when the game fills, results update ratings.
+
+## Run it locally
+
+Needs Node 20+ and a PostgreSQL database (any local Postgres, or `docker run -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres`).
+
+```bash
+cp .env.example .env     # then set DATABASE_URL to your Postgres
+npm install
+npm run db:deploy        # creates the tables
+npm run seed             # loads the demo data (needs DEMO_MODE="true")
+npm run dev              # http://localhost:3000
+```
+
+- `npm run reset-demo` – wipe and reseed (also in the app: Demo ▸ Reset demo data)
+- `npm test` – Vitest unit tests (rating, fair teams, payment/forfeit rules)
+- No real payments, SMS or external APIs. Payments are simulated.
+
+`DEMO_MODE="true"` turns on the demo clock, the Demo menu and the seed script. **Leave it off in production**; the seed script refuses to run without it because it wipes every table.
+
+## Signing in and signing up
+
+One website, three interfaces. The account decides which one opens.
+
+- **Players** create their own account at `/signup` (name, email, area, password), then rate themselves.
+- **Venue owners and the admin** are provisioned, not self-service. Admin: set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (12+ characters); it is created on first start.
+- **Admin ▸ Signups** shows total player signups, today, last 7 days, a 30-day chart, by area and the latest sign-ups. Only accounts made through the public sign-up page count, so the number starts at zero at launch. Seeded demo players are not counted.
+
+Demo accounts (only exist after `npm run seed`), all with password `playdemo`: `hamza@matchplay.test` (player), `tariq@matchplay.test` (venue), `admin@matchplay.test` (admin). To show two roles at once use a private window.
+
+## Demo walkthrough (about 4 minutes)
+
+In demo mode the **Demo** menu (top right) skips time ahead and resets the data.
+
+1. **Problem** – the sign-in page shows the WhatsApp mess and the three revenue streams.
+2. **Rate** – sign in as the player ▸ Profile: Padel Gold 3.4, Futsal Silver 2.6, Badminton Bronze 1.8, Box Cricket new.
+3. **Match** – Find a game ▸ Padel ▸ *Friday 8:00 PM, Court 9 Arena* (1 spot left, "Fits your level").
+4. **Prepay** – Join and pay Rs 1,750 ▸ JazzCash ▸ any 4-digit PIN.
+5. **Auto-book** – you were the last spot: the game flips to Confirmed, the court is booked, teams are balanced.
+6. **Fair teams** – Home or My games ▸ today's 10 PM futsal (two balanced teams).
+7. **Play and rate** – Demo ▸ *Skip ahead 6 hours*, open today's 7 PM padel, enter the score from your side, press "They agree", then check the leaderboard.
+8. **No-show** – open the futsal game ▸ *Cancel my spot*: inside the 12-hour cutoff the share is forfeited and reliability drops.
+9. **Venue** – sign out, sign in as the venue owner: dashboard, court calendar ("Post slot"), Venue Pro.
+10. **Admin** – sign out, sign in as admin: revenue streams, Box Cricket unlock, calculator, add a sport.
+
+Made a mistake mid-demo? Demo ▸ **Reset demo data** (you stay signed in).
+
+## Where things live
+
+| Path | What |
+|---|---|
+| `lib/assumptions.ts` | every business constant (prices, fees, cutoffs, placeholders) |
+| `lib/rating.ts` · `balance.ts` · `payments.ts` | pure logic, unit-tested in `tests/` |
+| `lib/booking.ts` | join/pay, auto-booking, cancel/forfeit, results, ratings, time-skip |
+| `prisma/schema.prisma` · `migrations/` · `seed.ts` · `bootstrap.ts` | data model, SQL migrations, demo data, safe first-run setup |
+| `render.yaml` · `DEPLOY.md` | Render deployment |
+| `app/(player)` · `app/venue` · `app/admin` | the three roles |
+| `lib/auth.ts` · `components/AppShell.tsx` | sign-in, role checks, shared website shell |
+| `docs/` | context brief, `DESIGN.md`, `DECISIONS.md` |
+
+Sports are config rows (`Sport` table). Adding one needs no code: Admin ▸ Sports & unlocks.

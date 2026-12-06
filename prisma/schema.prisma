@@ -1,0 +1,219 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Enum-like fields are plain strings; tierBands is a JSON string.
+
+model User {
+  id         Int          @id @default(autoincrement())
+  name       String
+  role       String // PLAYER | VENUE | ADMIN
+  email        String?   @unique
+  passwordHash String    @default("")
+  sessions     Session[]
+  area       String
+  phone      String       @default("")
+  age        Int          @default(22)
+  plusActive Boolean      @default(false)
+  selfSignup  Boolean     @default(false) // true only for accounts created through the public sign-up form
+  relJoined   Int         @default(0)
+  relAttended Int         @default(0)
+  createdAt  DateTime     @default(now())
+  sports     PlayerSport[]
+  venues     Venue[]
+  games      GamePlayer[]
+  payments   Payment[]
+  history    RatingHistory[]
+}
+
+model Sport {
+  id                   Int          @id @default(autoincrement())
+  slug                 String       @unique
+  name                 String
+  emoji                String       @default("")
+  teamSize             Int // players per side
+  format               String // 2v2, 5v5, 1v1...
+  scoring              String // sets | goals
+  ratingScale          String       @default("1-5")
+  minPlayersToActivate Int          @default(40)
+  active               Boolean      @default(true)
+  tierBands            String // json [{name,min,max}]
+  players              PlayerSport[]
+  courts               Court[]
+  games                Game[]
+  signups              SportSignup[]
+}
+
+model SportSignup {
+  id      Int    @id @default(autoincrement())
+  sportId Int
+  area    String
+  count   Int
+  sport   Sport  @relation(fields: [sportId], references: [id])
+}
+
+model PlayerSport {
+  id          Int     @id @default(autoincrement())
+  userId      Int
+  sportId     Int
+  rating      Float
+  gamesPlayed Int     @default(0)
+  provisional Boolean @default(true)
+  user        User    @relation(fields: [userId], references: [id])
+  sport       Sport   @relation(fields: [sportId], references: [id])
+
+  @@unique([userId, sportId])
+}
+
+model Venue {
+  id        Int     @id @default(autoincrement())
+  ownerId   Int
+  name      String
+  area      String
+  address   String
+  premium   Boolean @default(false)
+  proActive Boolean @default(false)
+  owner     User    @relation(fields: [ownerId], references: [id])
+  courts    Court[]
+  games     Game[]
+  fees      Fee[]
+}
+
+model Court {
+  id           Int    @id @default(autoincrement())
+  venueId      Int
+  sportId      Int
+  name         String
+  pricePerHour Int
+  venue        Venue  @relation(fields: [venueId], references: [id])
+  sport        Sport  @relation(fields: [sportId], references: [id])
+  slots        Slot[]
+  games        Game[]
+}
+
+model Slot {
+  id       Int      @id @default(autoincrement())
+  courtId  Int
+  startsAt DateTime
+  endsAt   DateTime
+  isPeak   Boolean
+  status   String   @default("free") // free | held | booked
+  court    Court    @relation(fields: [courtId], references: [id])
+  games    Game[]
+  bookings Booking[]
+}
+
+model Booking {
+  id        Int      @id @default(autoincrement())
+  slotId    Int
+  gameId    Int?
+  source    String // MATCHPLAY | WALKIN
+  amount    Int
+  createdAt DateTime @default(now())
+  slot      Slot     @relation(fields: [slotId], references: [id])
+}
+
+model Game {
+  id             Int          @id @default(autoincrement())
+  sportId        Int
+  venueId        Int
+  courtId        Int
+  slotId         Int
+  creatorId      Int
+  startsAt       DateTime
+  minRating      Float
+  maxRating      Float
+  capacity       Int
+  pricePerPlayer Int
+  status         String       @default("open") // open|confirmed|cancelled|completed|disputed
+  sport          Sport        @relation(fields: [sportId], references: [id])
+  venue          Venue        @relation(fields: [venueId], references: [id])
+  court          Court        @relation(fields: [courtId], references: [id])
+  slot           Slot         @relation(fields: [slotId], references: [id])
+  players        GamePlayer[]
+  payments       Payment[]
+  result         Result?
+  fees           Fee[]
+}
+
+model GamePlayer {
+  id            Int     @id @default(autoincrement())
+  gameId        Int
+  userId        Int
+  team          String? // A | B
+  paymentStatus String  @default("pending")
+  attended      Boolean?
+  game          Game    @relation(fields: [gameId], references: [id])
+  user          User    @relation(fields: [userId], references: [id])
+
+  @@unique([gameId, userId])
+}
+
+model Payment {
+  id        Int      @id @default(autoincrement())
+  gameId    Int?
+  userId    Int
+  amount    Int
+  method    String // JAZZCASH | EASYPAISA
+  status    String // pending|paid|forfeited|refunded
+  createdAt DateTime @default(now())
+  game      Game?    @relation(fields: [gameId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model Result {
+  id           Int      @id @default(autoincrement())
+  gameId       Int      @unique
+  scoreAForA   Int? // team A's claim: A score
+  scoreBForA   Int?
+  scoreAForB   Int? // team B's claim
+  scoreBForB   Int?
+  scoreA       Int?
+  scoreB       Int?
+  confirmed    Boolean  @default(false)
+  disputed     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  game         Game     @relation(fields: [gameId], references: [id])
+}
+
+model RatingHistory {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  sportId   Int
+  gameId    Int?
+  oldRating Float
+  newRating Float
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model Fee {
+  id        Int      @id @default(autoincrement())
+  venueId   Int?
+  gameId    Int?
+  amount    Int
+  type      String // OFFPEAK_10 | PRO | PLUS
+  createdAt DateTime @default(now())
+  venue     Venue?   @relation(fields: [venueId], references: [id])
+  game      Game?    @relation(fields: [gameId], references: [id])
+}
+
+// Single-row table: the demo clock (offset in hours added to real "now")
+model DemoState {
+  id         Int      @id @default(1)
+  baseTime   DateTime // the fixed "now" of the demo
+  offsetHrs  Int      @default(0)
+  phoneView  Boolean  @default(true)
+}
+
+model Session {
+  token     String   @id
+  userId    Int
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
