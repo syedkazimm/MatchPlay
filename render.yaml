@@ -3,6 +3,7 @@
 databases:
   - name: matchplay-db
     plan: free            # free databases expire after 30 days: use a paid plan for a real launch
+    region: singapore     # must match the web service: internal database URLs only work within one region
     databaseName: matchplay
     user: matchplay
 
