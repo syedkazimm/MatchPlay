@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 const STEPS = [
   ["Get your level", "Answer a few questions for each sport you play. Confirmed results then move your rating up or down."],
   ["Join and prepay your share", "Pick an open game that fits your level, area and time. The court price is split between the players."],
-  ["Play", "When the last spot is paid, the court books itself and teams are balanced by rating."],
+  ["Play", "When every spot is paid and checked, the court books itself and teams are balanced by rating."],
 ];
 
 /** Public front page. Signed-in visitors go straight to their own interface. */
@@ -32,7 +32,7 @@ export default async function Landing() {
         <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 pt-8 lg:grid-cols-[1.3fr_1fr] lg:pt-14">
           <div>
             <h1 className="text-5xl font-bold sm:text-7xl">Find your game</h1>
-            <p className="mt-4 max-w-xl text-xl">Padel, futsal, badminton and box cricket in Karachi, with players at your level and a court that books itself once everyone has paid.</p>
+            <p className="mt-4 max-w-xl text-xl">Padel, futsal, badminton and box cricket in Karachi, with players at your level and a court that books itself once everyone&apos;s payment is in.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/signup" className="btn bg-ball text-ink">Create your account</Link>
               <Link href="/login" className="btn border-white text-white">I already have one</Link>
@@ -76,7 +76,7 @@ export default async function Landing() {
       </main>
 
       <footer className="border-t border-line">
-        <p className="mx-auto max-w-6xl px-4 py-6 text-sm text-muted">MatchPlay, Karachi. Payments are in test mode: no real money is taken yet.</p>
+        <p className="mx-auto max-w-6xl px-4 py-6 text-sm text-muted">MatchPlay, Karachi. Pay by JazzCash or Easypaisa transfer; your spot is confirmed once we have checked your screenshot.</p>
       </footer>
     </>
   );

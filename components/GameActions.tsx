@@ -4,14 +4,14 @@ import { useRouter } from "next/navigation";
 import { leave, submitResultAction, opponentAction } from "@/app/actions";
 import { rs } from "@/lib/format";
 
-export function LeaveButton({ gameId, late, amount, hours }: { gameId: number; late: boolean; amount: number; hours: number }) {
+export function LeaveButton({ gameId, late, amount, hours, unverified }: { gameId: number; late: boolean; amount: number; hours: number; unverified: boolean }) {
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();
   if (msg) return (
     <div role="status" className={`rounded-lg border p-4 ${msg.ok ? "border-turf bg-turf-tint text-turf" : "border-clay bg-clay-tint text-clay"}`}>
-      <div className="font-bold">{msg.ok ? "Refunded in full" : "Share forfeited"}</div>
+      <div className="font-bold">{msg.ok ? "Spot cancelled" : "Share forfeited"}</div>
       <div className="text-base">{msg.t}</div>
       <button className="btn btn-ghost btn-sm mt-3" onClick={() => router.push("/my-games")}>OK</button>
     </div>
@@ -19,18 +19,18 @@ export function LeaveButton({ gameId, late, amount, hours }: { gameId: number; l
   if (!open) return <button className="btn btn-danger w-full" onClick={() => setOpen(true)}>Cancel my spot</button>;
   return (
     <div className={`space-y-3 rounded-lg border p-4 ${late ? "border-clay bg-clay-tint" : "border-line bg-surface"}`}>
-      <div className="font-bold">{late ? `Late cancellation: ${rs(amount)} will be forfeited` : "Cancel for a full refund?"}</div>
+      <div className="font-bold">{late ? `Late cancellation: ${rs(amount)} will be forfeited` : unverified ? "Give up your spot?" : "Cancel for a full refund?"}</div>
       <p className="text-base text-muted">
         {late
           ? `This game starts in ${Math.max(0, hours).toFixed(1)} hours, inside the 12-hour cutoff. Your share goes to the venue so the other players are protected, and your reliability score drops.`
-          : `You're outside the 12-hour cutoff, so ${rs(amount)} is refunded and your spot reopens for someone else.`}
+          : unverified ? "Your spot reopens. If you already sent the money, we will check it and send it back." : `You're outside the 12-hour cutoff, so we send ${rs(amount)} back and your spot reopens for someone else.`}
       </p>
       <div className="grid grid-cols-2 gap-2">
         <button className="btn btn-ghost" onClick={() => setOpen(false)}>Keep my spot</button>
         <button className="btn btn-danger" disabled={pending} onClick={() => start(async () => {
           const o = await leave(gameId);
           setMsg(o === "refunded"
-            ? { ok: true, t: `${rs(amount)} is on its way back to your wallet. The spot is open again.` }
+            ? { ok: true, t: unverified ? "The spot is open again. If you sent money, we will send it back." : `We will send ${rs(amount)} back to you. The spot is open again.` }
             : { ok: false, t: `${rs(amount)} went to the venue. The other players' money is protected.` });
         })}>{late ? "Cancel anyway" : "Yes, cancel"}</button>
       </div>

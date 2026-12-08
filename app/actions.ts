@@ -11,7 +11,7 @@ import { DEMO_MODE } from "@/lib/env";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { A, DEFAULT_TIERS } from "@/lib/assumptions";
 import {
-  advanceTime, createGame, joinAndPay, leaveGame, submitScore, opponentRespond,
+  advanceTime, createGame, reserveSpot, approvePayment, rejectPayment, leaveGame, submitScore, opponentRespond,
 } from "@/lib/booking";
 import { ratingFromAssessment } from "@/lib/rating";
 import { topUpSlots } from "@/lib/slots";
@@ -100,12 +100,12 @@ export async function resetDemo() {
   redirect(again ? homeFor(again.role) : "/");
 }
 
-// ---------- player: join / pay / leave ----------
-export async function payAndJoin(gameId: number, method: Method) {
+// ---------- payments: manual transfer, verified by an admin ----------
+export async function holdSpot(gameId: number, method: Method) {
   const me = await requireRole("PLAYER");
-  const g = await joinAndPay(gameId, me.id, method);
+  const id = await reserveSpot(gameId, me.id, method === "EASYPAISA" ? "EASYPAISA" : "JAZZCASH", await getNow());
   refresh();
-  return { status: g.status };
+  return id;
 }
 
 export async function leave(gameId: number) {
@@ -115,22 +115,34 @@ export async function leave(gameId: number) {
   return outcome;
 }
 
+/** Starts a Plus (player) or Pro (venue) request. Nothing switches on until an admin approves it. */
+async function requestSubscription(userId: number, amount: number, method: Method) {
+  const open = await db.payment.findFirst({ where: { userId, gameId: null, status: "pending" } });
+  const payment = open ?? (await db.payment.create({ data: { userId, amount, method: method === "EASYPAISA" ? "EASYPAISA" : "JAZZCASH", status: "pending" } }));
+  refresh();
+  return payment.id;
+}
+
 export async function buyPlus(method: Method) {
   const me = await requireRole("PLAYER");
-  await db.user.update({ where: { id: me.id }, data: { plusActive: true } });
-  await db.payment.create({ data: { userId: me.id, amount: A.playerSubscription, method, status: "paid" } });
-  await db.fee.create({ data: { amount: A.playerSubscription, type: "PLUS" } });
-  refresh();
+  return requestSubscription(me.id, A.playerSubscription, method);
 }
 
 export async function buyPro(method: Method) {
   const me = await requireRole("VENUE");
-  const venues = await db.venue.findMany({ where: { ownerId: me.id } });
-  for (const v of venues.filter((x) => !x.proActive)) {
-    await db.venue.update({ where: { id: v.id }, data: { proActive: true } });
-    await db.fee.create({ data: { venueId: v.id, amount: A.venuePro, type: "PRO" } });
-  }
-  await db.payment.create({ data: { userId: me.id, amount: A.venuePro, method, status: "paid" } });
+  return requestSubscription(me.id, A.venuePro, method);
+}
+
+export async function verifyPayment(paymentId: number, received: boolean) {
+  await requireRole("ADMIN");
+  if (received) await approvePayment(paymentId);
+  else await rejectPayment(paymentId);
+  refresh();
+}
+
+export async function markRefunded(paymentId: number) {
+  await requireRole("ADMIN");
+  await db.payment.updateMany({ where: { id: paymentId, status: "refund_due" }, data: { status: "refunded" } });
   refresh();
 }
 

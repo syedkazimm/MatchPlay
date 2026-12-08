@@ -1,7 +1,7 @@
 # MatchPlay · Find your game
 
 Skill-based matchmaking and court booking for any sport in Karachi. Demo web app (mobile-first, PWA-ready).
-Players join fair games, prepay their share (mock JazzCash / Easypaisa), the court is auto-booked when the game fills, results update ratings.
+Players join fair games and prepay their share by JazzCash or Easypaisa transfer, an admin checks the proof, the court is auto-booked when every spot is paid, and results update ratings.
 
 ## Run it locally
 
@@ -17,7 +17,7 @@ npm run dev              # http://localhost:3000
 
 - `npm run reset-demo` – wipe and reseed (also in the app: Demo ▸ Reset demo data)
 - `npm test` – Vitest unit tests (rating, fair teams, payment/forfeit rules)
-- No real payments, SMS or external APIs. Payments are simulated.
+- No payment gateway or external APIs. Money is transferred by hand and approved under Admin ▸ Payments.
 
 `DEMO_MODE="true"` turns on the demo clock, the Demo menu and the seed script. **Leave it off in production**; the seed script refuses to run without it because it wipes every table.
 
@@ -39,7 +39,7 @@ In demo mode the **Demo** menu (top right) skips time ahead and resets the data.
 1. **Problem** – the sign-in page shows the WhatsApp mess and the three revenue streams.
 2. **Rate** – sign in as the player ▸ Profile: Padel Gold 3.4, Futsal Silver 2.6, Badminton Bronze 1.8, Box Cricket new.
 3. **Match** – Find a game ▸ Padel ▸ *Friday 8:00 PM, Court 9 Arena* (1 spot left, "Fits your level").
-4. **Prepay** – Join and pay Rs 1,750 ▸ JazzCash ▸ any 4-digit PIN.
+4. **Prepay** – Join ▸ JazzCash ▸ hold the spot ▸ account details appear. Then sign in as admin ▸ Payments ▸ Money received.
 5. **Auto-book** – you were the last spot: the game flips to Confirmed, the court is booked, teams are balanced.
 6. **Fair teams** – Home or My games ▸ today's 10 PM futsal (two balanced teams).
 7. **Play and rate** – Demo ▸ *Skip ahead 6 hours*, open today's 7 PM padel, enter the score from your side, press "They agree", then check the leaderboard.

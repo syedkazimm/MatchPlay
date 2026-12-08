@@ -12,7 +12,7 @@ Current state as of **8 December 2026** (last commit `aa65162`). Read this first
 
 Players join open games that match their level, area and time, and prepay their share. When a game is full the court is booked automatically. Confirmed results update ratings, so later matches are fairer.
 
-It started as a demo for a university entrepreneurship evaluation and is now being prepared to go live on Render. **Payments are still simulated.**
+It started as a demo for a university entrepreneurship evaluation and is now being prepared to go live on Render. **Payments are real but manual:** transfer to a JazzCash/Easypaisa account, WhatsApp screenshot, admin approval.
 
 ### Problems it solves
 1. Small WhatsApp networks: nobody to call when someone drops out.
@@ -36,7 +36,7 @@ One responsive website. Visitors see a public landing page at `/` with Sign in a
 |---|---|---|
 | Player | Signs up at `/signup` | home, games, create, my-games, leaderboard, profile, plus, onboarding |
 | Venue owner | Signs up at `/signup` ("I run a venue"); needs admin approval | `/venue/` dashboard, courts, calendar, pro |
-| Admin | Created on first start from `ADMIN_EMAIL` and `ADMIN_PASSWORD` | `/admin/` revenue, signups, venues, sports |
+| Admin | Created on first start from `ADMIN_EMAIL` and `ADMIN_PASSWORD` | `/admin/` revenue, signups, payments, venues, sports |
 
 **Venue approval:** a new venue can add courts straight away but is hidden from players and cannot post slots until approved. Admin can Approve, Suspend, or Reject (reject deletes the pending venue and its owner's account).
 
@@ -49,7 +49,8 @@ One responsive website. Visitors see a public landing page at `/` with Sign in a
 - **Sports are templates** (rows in `Sport`): Padel, Futsal, Badminton, Box Cricket. Admin can add more.
 - **Ratings:** per sport, 1.0 to 5.0. Elo-style on team averages, K = 0.08 (0.16 for the first 2 games). Tiers: Bronze 1.0–2.4, Silver 2.5–3.2, Gold 3.3–4.0, Platinum 4.1–5.0. New players are hidden from leaderboards until 2 confirmed games.
 - **Teams:** snake draft by rating, then swaps to shrink the average gap.
-- **Payments:** share = court price ÷ players, rounded up. A player is seated only after the mock payment succeeds.
+- **Payments:** share = court price ÷ players, rounded up. The player holds a spot (payment `pending`), transfers to the account in `PAY_TO` (`lib/assumptions.ts`) and WhatsApps the screenshot with reference `MP-<id>`. Admin ▸ Payments approves (`paid`) or rejects (`rejected`, spot freed). Refunds become `refund_due` until the admin sends them by hand. Plus and Pro work the same way.
+- **Unfilled games** are cancelled 3 hours before start, when someone next uses the site. Full games with unchecked payments wait until start time.
 - **Cancellation:** 12 hours or more before start is a full refund; later than that the share is forfeited to the venue.
 - **Auto-booking:** the last paid spot flips the game to Confirmed and books the slot. Safe against two people paying for the last spot at once.
 - **Peak** is 6 PM onwards. The 10% fee applies only off-peak.
@@ -138,8 +139,10 @@ Tested locally in the browser, not on Render.
 - **A player can confirm their own result.** The "They agree / They disagree" buttons were a demo stand-in for the other team and still work with `DEMO_MODE=false`. One player can enter a score, press "They agree" and change everyone's ratings.
 
 **Needed before taking real money**
-- JazzCash and Easypaisa are not connected.
-- Unfilled games are never cancelled or refunded automatically (schedule `/api/cron/sweep` with a `CRON_SECRET`).
+- No payment gateway: every payment and refund is checked or sent by hand.
+- A held spot with no payment stays held until the admin rejects it.
+- Admin is not notified of new payments; check Admin ▸ Payments often.
+- Forfeited shares and venue payouts are not tracked as money to send to venues.
 
 **Missing**
 - Password reset, email verification, sign-in rate limiting

@@ -1,4 +1,13 @@
 // All business constants live here. Placeholders are labelled as assumptions in the UI.
+
+/** Players transfer money to this account by hand and WhatsApp a screenshot; an admin then approves it. */
+export const PAY_TO = {
+  accountName: "Sofia Shoaib",
+  jazzcash: "03342971817",
+  easypaisa: "03342971817",
+  whatsapp: "03342971817",
+} as const;
+
 export const A = {
   padelCourtPrice: 7000, // Rs/hr (from our research)
   spendPerPlayerPerGame: 1500, // placeholder

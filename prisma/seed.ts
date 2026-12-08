@@ -1,6 +1,6 @@
 import { db } from "../lib/db";
 import { DEFAULT_TIERS, A } from "../lib/assumptions";
-import { createGame, joinAndPay, ensureSlot, isPeakHour, confirmIfFull } from "../lib/booking";
+import { createGame, reserveSpot, approvePayment, ensureSlot, isPeakHour, confirmIfFull } from "../lib/booking";
 import { tierFor, clampRating } from "../lib/rating";
 import { hashPassword } from "../lib/password";
 
@@ -161,7 +161,7 @@ async function main() {
     const courtId = V[venue].courts[court];
     await clearWalkin(courtId, start);
     const g = await createGame({ courtId, startsAt: start, creatorId: creator, minRating: min, maxRating: max, capacity: cap });
-    for (const u of joiners) await joinAndPay(g.id, u, pick([...methods]));
+    for (const u of joiners) await approvePayment(await reserveSpot(g.id, u, pick([...methods]), DEMO_NOW));
     return g;
   }
   const used = new Set<number>();

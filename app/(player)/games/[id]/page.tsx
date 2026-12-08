@@ -6,6 +6,7 @@ import { getNow } from "@/lib/demo";
 import { gameViews, parseBands } from "@/lib/queries";
 import { Status, TierBadge, PageHeader } from "@/components/ui";
 import Court from "@/components/Court";
+import TransferDetails from "@/components/TransferDetails";
 import { LeaveButton, ScoreForm } from "@/components/GameActions";
 import { rs, fmtWhen } from "@/lib/format";
 import { avg } from "@/lib/rating";
@@ -54,6 +55,13 @@ export default async function GameDetail({ params }: { params: Promise<{ id: str
         />
       </div>
 
+      {mePlayer?.paymentStatus === "pending" && myPay && !past && (
+        <div className="card mb-6 max-w-xl p-4">
+          <p className="mb-4 font-bold">Your spot is held. We have not confirmed your payment yet.</p>
+          <TransferDetails amount={myPay.amount} method={myPay.method as "JAZZCASH" | "EASYPAISA"} reference={myPay.id} what={`${g.sport.name} at ${g.venue.name}, ${fmtWhen(g.startsAt, now)}`} />
+        </div>
+      )}
+
       <div className="grid items-start gap-8 lg:grid-cols-[1fr_22rem]">
         <section>
           <div className="card flex flex-wrap items-center gap-6 p-4">
@@ -100,17 +108,19 @@ export default async function GameDetail({ params }: { params: Promise<{ id: str
             <>
               {g.status === "confirmed" && <p className="rounded-md bg-sand-tint p-3 text-sm font-semibold text-sand">A player dropped out. The court is already booked; we just need a replacement.</p>}
               <Link href={`/games/${g.id}/pay`} className="btn btn-primary w-full">Join and pay {rs(g.pricePerPlayer)}</Link>
-              <p className="text-sm text-muted"><b className="text-ink">Your money is protected.</b> The court is booked automatically once the last spot is paid. If the game does not fill, you get a full refund.</p>
+              <p className="text-sm text-muted"><b className="text-ink">Your money is protected.</b> The court is booked once every payment has been checked. If the game does not fill, we send your money back.</p>
             </>
           )}
 
           {mePlayer && !past && (
             <>
-              <div className="rounded-lg bg-turf-tint p-4">
-                <div className="font-bold text-turf">You&apos;re in. {rs(g.pricePerPlayer)} paid.</div>
-                <div>{g.status === "confirmed" ? "The court is booked. See you there." : `Waiting for ${left} more. The court books itself when the game fills.`}</div>
-              </div>
-              <LeaveButton gameId={g.id} late={late} amount={g.pricePerPlayer} hours={hrs} />
+              {mePlayer.paymentStatus !== "pending" && (
+                <div className="rounded-lg bg-turf-tint p-4">
+                  <div className="font-bold text-turf">You&apos;re in. {rs(g.pricePerPlayer)} paid.</div>
+                  <div>{g.status === "confirmed" ? "The court is booked. See you there." : left > 0 ? `Waiting for ${left} more. The court books itself when every spot is paid.` : "All spots are taken. The court books once the remaining payments are checked."}</div>
+                </div>
+              )}
+              <LeaveButton gameId={g.id} late={late && mePlayer.paymentStatus !== "pending"} amount={g.pricePerPlayer} hours={hrs} unverified={mePlayer.paymentStatus === "pending"} />
             </>
           )}
 
@@ -134,8 +144,10 @@ export default async function GameDetail({ params }: { params: Promise<{ id: str
             </div>
           )}
 
-          {g.status === "cancelled" && <p className="rounded-lg bg-clay-tint p-4"><b className="text-clay">Game cancelled.</b> It did not fill in time, so every player was refunded and the slot was released.</p>}
+          {g.status === "cancelled" && <p className="rounded-lg bg-clay-tint p-4"><b className="text-clay">Game cancelled.</b> It did not fill in time, so the slot was released and anyone who paid gets their money back.</p>}
           {!mePlayer && myPay?.status === "forfeited" && <p className="rounded-lg bg-clay-tint p-4">You cancelled late. <b>{rs(myPay.amount)}</b> was forfeited to the venue.</p>}
+          {!mePlayer && myPay?.status === "refund_due" && <p className="card p-4">Your refund of <b>{rs(myPay.amount)}</b> (MP-{myPay.id}) is waiting to be sent.</p>}
+          {!mePlayer && myPay?.status === "rejected" && <p className="rounded-lg bg-clay-tint p-4">We did not find a payment for MP-{myPay.id}, so the spot was released. If you did send money, WhatsApp the screenshot to us.</p>}
           {!mePlayer && myPay?.status === "refunded" && <p className="card p-4 text-muted">Your {rs(myPay.amount)} was refunded.</p>}
         </aside>
       </div>

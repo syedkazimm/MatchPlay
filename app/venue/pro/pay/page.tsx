@@ -9,7 +9,7 @@ export default async function ProPay() {
   const me = await requireRole("VENUE");
   return (
     <div className="mx-auto max-w-md">
-      <PaymentSheet amount={A.venuePro} title="Venue Pro" detail="Monthly subscription" pay={buyPro} doneHref="/venue/pro" doneLabel="Done" phone={me?.phone} />
+      <PaymentSheet amount={A.venuePro} title="Venue Pro" detail="Monthly subscription" what={`Venue Pro (${me.name})`} start={buyPro} startLabel="Show account details" doneHref="/venue/pro" doneLabel="Done" />
     </div>
   );
 }

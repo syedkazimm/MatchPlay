@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import PaymentSheet from "@/components/PaymentSheet";
-import { payAndJoin } from "@/app/actions";
+import { holdSpot } from "@/app/actions";
 import { fmtWhen } from "@/lib/format";
 import { getNow } from "@/lib/demo";
 
@@ -25,11 +25,12 @@ export default async function Pay({ params }: { params: Promise<{ id: string }> 
         amount={g.pricePerPlayer}
         title={`${g.sport.name} · your share`}
         detail={`${g.venue.name} · ${fmtWhen(g.startsAt, now)}`}
-        pay={payAndJoin.bind(null, g.id)}
+        what={`${g.sport.name} at ${g.venue.name}, ${fmtWhen(g.startsAt, now)}`}
+        start={holdSpot.bind(null, g.id)}
+        startLabel="Hold my spot and show account details"
         doneHref={`/games/${g.id}`}
         doneLabel="View game"
-        phone={me.phone}
-        extra={last ? <div className="rounded-md bg-sand-tint p-3 text-sm font-semibold text-sand">You&apos;re the last spot. Paying will confirm the game and book the court automatically.</div> : null}
+        extra={last ? <div className="rounded-md bg-sand-tint p-3 text-sm font-semibold text-sand">You&apos;re the last spot. The court is booked once every payment has been checked.</div> : null}
       />
     </div>
   );

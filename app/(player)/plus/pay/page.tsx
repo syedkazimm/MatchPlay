@@ -12,7 +12,7 @@ export default async function PlusPay() {
     <div className="mx-auto max-w-md">
       <Link href={`/plus`} className="font-semibold text-court underline">Back</Link>
       <h1 className="my-3 text-4xl font-bold">Checkout</h1>
-      <PaymentSheet amount={A.playerSubscription} title="MatchPlay Plus" detail="Monthly subscription" pay={buyPlus} doneHref="/plus" doneLabel="Done" phone={me?.phone} />
+      <PaymentSheet amount={A.playerSubscription} title="MatchPlay Plus" detail="Monthly subscription" what={`MatchPlay Plus (${me.name})`} start={buyPlus} startLabel="Show account details" doneHref="/plus" doneLabel="Done" />
     </div>
   );
 }
