@@ -76,7 +76,7 @@ export default async function Landing() {
       </main>
 
       <footer className="border-t border-line">
-        <p className="mx-auto max-w-6xl px-4 py-6 text-sm text-muted">MatchPlay, Karachi. Pay by JazzCash or Easypaisa transfer; your spot is confirmed once we have checked your screenshot.</p>
+        <p className="mx-auto max-w-6xl px-4 py-6 text-sm text-muted">MatchPlay, Karachi. Pay by JazzCash transfer; your spot is confirmed once we have checked your screenshot.</p>
       </footer>
     </>
   );

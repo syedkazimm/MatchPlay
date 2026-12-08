@@ -6,13 +6,24 @@ import { A } from "@/lib/assumptions";
 
 export const dynamic = "force-dynamic";
 
-export default async function PlusPay() {
+export default async function PlusPay({ searchParams }: { searchParams: Promise<{ plan?: string }> }) {
   const me = await requireRole("PLAYER");
+  const plan = (await searchParams).plan === "trial" ? "trial" : "month";
+  const trial = plan === "trial";
   return (
     <div className="mx-auto max-w-md">
-      <Link href={`/plus`} className="font-semibold text-court underline">Back</Link>
+      <Link href="/plus" className="font-semibold text-court underline">Back</Link>
       <h1 className="my-3 text-4xl font-bold">Checkout</h1>
-      <PaymentSheet amount={A.playerSubscription} title="MatchPlay Plus" detail="Monthly subscription" what={`MatchPlay Plus (${me.name})`} start={buyPlus} startLabel="Show account details" doneHref="/plus" doneLabel="Done" />
+      <PaymentSheet
+        amount={trial ? A.plusTrialPrice : A.playerSubscription}
+        title="MatchPlay Plus"
+        detail={trial ? `${A.plusTrialDays}-day trial` : "1 month"}
+        what={`MatchPlay Plus ${trial ? "trial" : "month"} (${me.name})`}
+        start={buyPlus.bind(null, plan)}
+        startLabel="Show account details"
+        doneHref="/plus"
+        doneLabel="Done"
+      />
     </div>
   );
 }

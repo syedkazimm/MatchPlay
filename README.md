@@ -1,7 +1,7 @@
 # MatchPlay · Find your game
 
 Skill-based matchmaking and court booking for any sport in Karachi. Demo web app (mobile-first, PWA-ready).
-Players join fair games and prepay their share by JazzCash or Easypaisa transfer, an admin checks the proof, the court is auto-booked when every spot is paid, and results update ratings.
+Players join fair games and prepay their share by JazzCash transfer, an admin checks the proof, the court is auto-booked when every spot is paid, and results update ratings.
 
 ## Run it locally
 

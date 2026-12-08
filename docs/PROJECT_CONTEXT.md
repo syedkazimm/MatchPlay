@@ -12,7 +12,7 @@ Current state as of **8 December 2026** (last commit `aa65162`). Read this first
 
 Players join open games that match their level, area and time, and prepay their share. When a game is full the court is booked automatically. Confirmed results update ratings, so later matches are fairer.
 
-It started as a demo for a university entrepreneurship evaluation and is now being prepared to go live on Render. **Payments are real but manual:** transfer to a JazzCash/Easypaisa account, WhatsApp screenshot, admin approval.
+It started as a demo for a university entrepreneurship evaluation and is now being prepared to go live on Render. **Payments are real but manual:** transfer to a JazzCash account, WhatsApp screenshot, admin approval.
 
 ### Problems it solves
 1. Small WhatsApp networks: nobody to call when someone drops out.
@@ -22,7 +22,7 @@ It started as a demo for a university entrepreneurship evaluation and is now bei
 ### Revenue model
 1. 10% fee on off-peak bookings MatchPlay brings to a venue.
 2. Venue Pro subscription: Rs 5,000/month (placeholder).
-3. MatchPlay Plus for players: Rs 700/month.
+3. MatchPlay Plus for players: Rs 700 for 30 days, or a one-time Rs 70 trial for 3 days. No auto-renewal; approved by the admin like any payment.
 
 All business numbers and rules are in `lib/assumptions.ts`. Many are placeholders and are labelled as assumptions in the app.
 

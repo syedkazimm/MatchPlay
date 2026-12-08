@@ -20,6 +20,7 @@ model User {
   phone      String       @default("")
   age        Int          @default(22)
   plusActive Boolean      @default(false)
+  plusUntil  DateTime? // when Plus ends
   selfSignup  Boolean     @default(false) // true only for accounts created through the public sign-up form
   relJoined   Int         @default(0)
   relAttended Int         @default(0)

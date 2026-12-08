@@ -156,12 +156,12 @@ async function main() {
   // ---------- Games ----------
   const pool = (slug: string, min: number, max: number, exclude: number[] = []) =>
     shuffle(rated[slug].filter((r) => r.id !== hamza.id && r.rating >= min && r.rating <= max && !exclude.includes(r.id))).map((r) => r.id);
-  const methods = ["JAZZCASH", "EASYPAISA"] as const;
+  const methods = ["JAZZCASH"] as const;
   async function game(venue: string, court: string, start: Date, min: number, max: number, cap: number, creator: number, joiners: number[]) {
     const courtId = V[venue].courts[court];
     await clearWalkin(courtId, start);
     const g = await createGame({ courtId, startsAt: start, creatorId: creator, minRating: min, maxRating: max, capacity: cap });
-    for (const u of joiners) await approvePayment(await reserveSpot(g.id, u, pick([...methods]), DEMO_NOW));
+    for (const u of joiners) await approvePayment(await reserveSpot(g.id, u, DEMO_NOW));
     return g;
   }
   const used = new Set<number>();
@@ -249,7 +249,7 @@ async function main() {
   {
     const g = await db.game.findFirstOrThrow({ where: { status: "completed", venueId: V["Court 9 Arena"].id, sportId: sports["padel"].id } });
     const victim = players[5];
-    await db.payment.create({ data: { gameId: g.id, userId: victim.id, amount: g.pricePerPlayer, method: "EASYPAISA", status: "forfeited", createdAt: new Date(g.startsAt.getTime() - 2 * 864e5) } });
+    await db.payment.create({ data: { gameId: g.id, userId: victim.id, amount: g.pricePerPlayer, method: "JAZZCASH", status: "forfeited", createdAt: new Date(g.startsAt.getTime() - 2 * 864e5) } });
     for (const extra of [players[6], players[7]]) await db.payment.create({ data: { gameId: g.id, userId: extra.id, amount: g.pricePerPlayer, method: "JAZZCASH", status: "forfeited", createdAt: new Date(g.startsAt.getTime() - 2 * 864e5) } });
   }
 

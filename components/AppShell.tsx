@@ -17,7 +17,7 @@ const NAV: Record<Role, NavItem[]> = {
     { href: "/my-games", label: "My games" },
     { href: "/leaderboard", label: "Leaderboard" },
     { href: "/profile", label: "Profile" },
-    { href: "/plus", label: "Plus" },
+    { href: "/plus", label: "Plus", highlight: true },
   ],
   VENUE: [
     { href: "/venue/dashboard", label: "Dashboard" },

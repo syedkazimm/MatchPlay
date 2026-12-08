@@ -16,7 +16,6 @@ import {
 import { ratingFromAssessment } from "@/lib/rating";
 import { topUpSlots } from "@/lib/slots";
 
-type Method = "JAZZCASH" | "EASYPAISA";
 const refresh = () => revalidatePath("/", "layout");
 
 // ---------- sign in / out ----------
@@ -101,9 +100,9 @@ export async function resetDemo() {
 }
 
 // ---------- payments: manual transfer, verified by an admin ----------
-export async function holdSpot(gameId: number, method: Method) {
+export async function holdSpot(gameId: number) {
   const me = await requireRole("PLAYER");
-  const id = await reserveSpot(gameId, me.id, method === "EASYPAISA" ? "EASYPAISA" : "JAZZCASH", await getNow());
+  const id = await reserveSpot(gameId, me.id, await getNow());
   refresh();
   return id;
 }
@@ -116,26 +115,28 @@ export async function leave(gameId: number) {
 }
 
 /** Starts a Plus (player) or Pro (venue) request. Nothing switches on until an admin approves it. */
-async function requestSubscription(userId: number, amount: number, method: Method) {
+async function requestSubscription(userId: number, amount: number) {
   const open = await db.payment.findFirst({ where: { userId, gameId: null, status: "pending" } });
-  const payment = open ?? (await db.payment.create({ data: { userId, amount, method: method === "EASYPAISA" ? "EASYPAISA" : "JAZZCASH", status: "pending" } }));
+  const payment = open ?? (await db.payment.create({ data: { userId, amount, method: "JAZZCASH", status: "pending" } }));
   refresh();
   return payment.id;
 }
 
-export async function buyPlus(method: Method) {
+export async function buyPlus(plan: "trial" | "month") {
   const me = await requireRole("PLAYER");
-  return requestSubscription(me.id, A.playerSubscription, method);
+  if (plan === "trial" && (await db.payment.count({ where: { userId: me.id, gameId: null, status: "paid" } })))
+    throw new Error("The trial is only for your first time on Plus");
+  return requestSubscription(me.id, plan === "trial" ? A.plusTrialPrice : A.playerSubscription);
 }
 
-export async function buyPro(method: Method) {
+export async function buyPro() {
   const me = await requireRole("VENUE");
-  return requestSubscription(me.id, A.venuePro, method);
+  return requestSubscription(me.id, A.venuePro);
 }
 
 export async function verifyPayment(paymentId: number, received: boolean) {
   await requireRole("ADMIN");
-  if (received) await approvePayment(paymentId);
+  if (received) await approvePayment(paymentId, await getNow());
   else await rejectPayment(paymentId);
   refresh();
 }

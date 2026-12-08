@@ -4,7 +4,6 @@
 export const PAY_TO = {
   accountName: "Sofia Shoaib",
   jazzcash: "03342971817",
-  easypaisa: "03342971817",
   whatsapp: "03342971817",
 } as const;
 
@@ -15,6 +14,9 @@ export const A = {
   offPeakShare: 0.4, // placeholder
   offPeakFee: 0.1, // our model
   playerSubscription: 700, // Rs/month (our model)
+  plusDays: 30,
+  plusTrialPrice: 70, // Rs, once per player
+  plusTrialDays: 3,
   venuePro: 5000, // Rs/month (placeholder)
   playersPakistan: 1_000_000, // placeholder
   playersKarachi: 150_000, // placeholder

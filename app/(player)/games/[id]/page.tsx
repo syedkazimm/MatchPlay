@@ -58,7 +58,7 @@ export default async function GameDetail({ params }: { params: Promise<{ id: str
       {mePlayer?.paymentStatus === "pending" && myPay && !past && (
         <div className="card mb-6 max-w-xl p-4">
           <p className="mb-4 font-bold">Your spot is held. We have not confirmed your payment yet.</p>
-          <TransferDetails amount={myPay.amount} method={myPay.method as "JAZZCASH" | "EASYPAISA"} reference={myPay.id} what={`${g.sport.name} at ${g.venue.name}, ${fmtWhen(g.startsAt, now)}`} />
+          <TransferDetails amount={myPay.amount} reference={myPay.id} what={`${g.sport.name} at ${g.venue.name}, ${fmtWhen(g.startsAt, now)}`} />
         </div>
       )}
 

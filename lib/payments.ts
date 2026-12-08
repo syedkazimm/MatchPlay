@@ -21,3 +21,14 @@ export function offPeakFee(amountPaid: number, isPeak: boolean): number {
 }
 
 export const isCardValidPin = (pin: string) => /^\d{4}$/.test(pin);
+
+/** Plus runs until its end date. No date means it never expires (seeded demo members). */
+export const plusIsActive = (u: { plusActive: boolean; plusUntil: Date | null }, now: Date) =>
+  u.plusActive && (!u.plusUntil || u.plusUntil.getTime() > now.getTime());
+
+/** When Plus ends after paying `amount`: the trial price buys the trial, anything else a month. Unused days carry over. */
+export function plusEndsAt(amount: number, currentEnd: Date | null, now: Date) {
+  const days = amount === A.plusTrialPrice ? A.plusTrialDays : A.plusDays;
+  const from = currentEnd && currentEnd > now ? currentEnd : now;
+  return new Date(from.getTime() + days * 864e5);
+}

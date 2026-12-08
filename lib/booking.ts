@@ -1,7 +1,7 @@
 import { db } from "./db";
 import { A } from "./assumptions";
 import { balanceTeams } from "./balance";
-import { cancellationOutcome, offPeakFee, sharePrice } from "./payments";
+import { cancellationOutcome, offPeakFee, plusEndsAt, sharePrice } from "./payments";
 import { updateRatings } from "./rating";
 import { karachiHour } from "./format";
 
@@ -49,7 +49,7 @@ export async function createGame(o: {
  * Hold a spot while the player transfers their share by hand. It stays "pending" until an admin
  * has seen the proof (see approvePayment). Returns the payment id, used as the reference.
  */
-export async function reserveSpot(gameId: number, userId: number, method: "JAZZCASH" | "EASYPAISA", now: Date) {
+export async function reserveSpot(gameId: number, userId: number, now: Date) {
   // Serializable so two people taking the last spot at once cannot both get it.
   for (let attempt = 0; ; attempt++) {
     try {
@@ -60,7 +60,7 @@ export async function reserveSpot(gameId: number, userId: number, method: "JAZZC
           if (game.status === "open" && game.startsAt.getTime() < now.getTime() + A.fillCutoffHours * 36e5) throw new Error("Joining has closed for this game");
           if (game.players.some((p) => p.userId === userId)) throw new Error("You already joined this game");
           if (game.players.length >= game.capacity) throw new Error("This game is full");
-          const payment = await tx.payment.create({ data: { gameId, userId, amount: game.pricePerPlayer, method, status: "pending" } });
+          const payment = await tx.payment.create({ data: { gameId, userId, amount: game.pricePerPlayer, method: "JAZZCASH", status: "pending" } });
           await tx.gamePlayer.create({ data: { gameId, userId, paymentStatus: "pending" } });
           await tx.user.update({ where: { id: userId }, data: { relJoined: { increment: 1 } } });
           return payment.id;
@@ -76,7 +76,7 @@ export async function reserveSpot(gameId: number, userId: number, method: "JAZZC
 }
 
 /** Admin saw the money arrive. Games: seat is paid (and may auto-book). Subscriptions: switch them on. */
-export async function approvePayment(paymentId: number) {
+export async function approvePayment(paymentId: number, now = new Date()) {
   const claimed = await db.payment.updateMany({ where: { id: paymentId, status: "pending" }, data: { status: "paid" } });
   if (claimed.count !== 1) return; // already handled
   const p = await db.payment.findUniqueOrThrow({ where: { id: paymentId }, include: { user: true } });
@@ -89,7 +89,7 @@ export async function approvePayment(paymentId: number) {
       await db.fee.create({ data: { venueId: v.id, amount: p.amount, type: "PRO" } });
     }
   } else {
-    await db.user.update({ where: { id: p.userId }, data: { plusActive: true } });
+    await db.user.update({ where: { id: p.userId }, data: { plusActive: true, plusUntil: plusEndsAt(p.amount, p.user.plusUntil, now) } });
     await db.fee.create({ data: { amount: p.amount, type: "PLUS" } });
   }
 }
