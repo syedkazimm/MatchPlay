@@ -17,7 +17,7 @@ export const getCurrentUser = cache(async () => {
 /** For pages and server actions: signed out goes to sign-in, wrong role goes to its own home. */
 export async function requireRole(...roles: Role[]) {
   const user = await getCurrentUser();
-  if (!user) redirect("/");
+  if (!user) redirect("/login");
   if (!roles.includes(user.role as Role)) redirect(homeFor(user.role));
   return user;
 }

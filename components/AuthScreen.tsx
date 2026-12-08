@@ -1,3 +1,4 @@
+import Link from "next/link";
 import Logo from "./Logo";
 
 const CHAT = [
@@ -11,7 +12,7 @@ const CHAT = [
 export default function AuthScreen({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-dvh flex-col overflow-y-auto bg-court text-white">
-      <header className="mx-auto w-full max-w-6xl shrink-0 px-4 py-4"><Logo light /></header>
+      <header className="mx-auto w-full max-w-6xl shrink-0 px-4 py-4"><Link href="/" aria-label="MatchPlay home"><Logo light /></Link></header>
       <div className="mx-auto my-auto grid w-full max-w-6xl items-center gap-10 px-4 pb-6 lg:grid-cols-[1.2fr_1fr]">
         <div className="hidden lg:block">
           <h1 className="text-6xl font-bold xl:text-7xl">Find your game</h1>

@@ -7,8 +7,9 @@ import { homeFor } from "@/lib/roles";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Create account: MatchPlay" };
 
-export default async function SignUp() {
+export default async function SignUp({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
+  const { type } = await searchParams;
   const user = await getCurrentUser();
   if (user) redirect(homeFor(user.role));
-  return <AuthScreen><SignUpForm /></AuthScreen>;
+  return <AuthScreen><SignUpForm initialType={type === "venue" ? "VENUE" : "PLAYER"} /></AuthScreen>;
 }

@@ -23,7 +23,7 @@ npm run dev              # http://localhost:3000
 
 ## Signing in and signing up
 
-One website, three interfaces. The account decides which one opens.
+One website, three interfaces. `/` is the public landing page, sign-in is at `/login`, and the account decides which interface opens.
 
 - **Players** create their own account at `/signup` (name, email, area, password), then rate themselves.
 - **Venue owners** choose "I run a venue" at `/signup` (their details plus the venue's name and address) and can add courts straight away. The venue stays hidden from players until an admin approves it under **Admin ▸ Venues**.

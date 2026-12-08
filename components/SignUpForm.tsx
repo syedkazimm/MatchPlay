@@ -4,8 +4,8 @@ import { useActionState, useState } from "react";
 import { signUp } from "@/app/actions";
 import { A } from "@/lib/assumptions";
 
-export default function SignUpForm() {
-  const [state, action, pending] = useActionState(signUp, { error: "", values: { type: "PLAYER" as const, name: "", email: "", area: "", phone: "", venueName: "", address: "" } });
+export default function SignUpForm({ initialType }: { initialType: "PLAYER" | "VENUE" }) {
+  const [state, action, pending] = useActionState(signUp, { error: "", values: { type: initialType, name: "", email: "", area: "", phone: "", venueName: "", address: "" } });
   const v = state.values;
   const [picked, setPicked] = useState<"PLAYER" | "VENUE" | null>(null);
   const type = picked ?? v.type;
@@ -61,7 +61,7 @@ export default function SignUpForm() {
         <button className="btn btn-primary sm:col-span-2" disabled={pending}>{pending ? "Creating account" : venue ? "Register venue" : "Create account"}</button>
       </form>
       <p className="mt-5 border-t border-line pt-4 text-center">
-        Already have an account? <Link href="/" className="font-bold text-court underline">Sign in</Link>
+        Already have an account? <Link href="/login" className="font-bold text-court underline">Sign in</Link>
       </p>
     </div>
   );
