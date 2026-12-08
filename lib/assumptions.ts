@@ -1,6 +1,9 @@
 // All business constants live here. Placeholders are labelled as assumptions in the UI.
 
 /** Players transfer money to this account by hand and WhatsApp a screenshot; an admin then approves it. */
+/** Testing phase: only the Plus trial can be bought. Set to true to open the monthly plan. */
+export const PLUS_MONTH_OPEN: boolean = false;
+
 export const PAY_TO = {
   accountName: "Sofia Shoaib",
   jazzcash: "03342971817",

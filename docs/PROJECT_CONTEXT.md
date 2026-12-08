@@ -22,7 +22,7 @@ It started as a demo for a university entrepreneurship evaluation and is now bei
 ### Revenue model
 1. 10% fee on off-peak bookings MatchPlay brings to a venue.
 2. Venue Pro subscription: Rs 5,000/month (placeholder).
-3. MatchPlay Plus for players: Rs 700 for 30 days, or a one-time Rs 70 trial for 3 days. No auto-renewal; approved by the admin like any payment.
+3. MatchPlay Plus for players: Rs 700 for 30 days, or a one-time Rs 70 trial for 3 days. No auto-renewal; approved by the admin like any payment. **Testing phase: only the trial can be bought**; the monthly plan shows "Coming soon" until `PLUS_MONTH_OPEN` in `lib/assumptions.ts` is `true`.
 
 All business numbers and rules are in `lib/assumptions.ts`. Many are placeholders and are labelled as assumptions in the app.
 

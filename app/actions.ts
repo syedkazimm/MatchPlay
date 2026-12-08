@@ -9,7 +9,7 @@ import { requireRole, startSession, endSession } from "@/lib/auth";
 import { homeFor } from "@/lib/roles";
 import { DEMO_MODE } from "@/lib/env";
 import { hashPassword, verifyPassword } from "@/lib/password";
-import { A, DEFAULT_TIERS } from "@/lib/assumptions";
+import { A, DEFAULT_TIERS, PLUS_MONTH_OPEN } from "@/lib/assumptions";
 import {
   advanceTime, createGame, reserveSpot, approvePayment, rejectPayment, leaveGame, submitScore, opponentRespond,
 } from "@/lib/booking";
@@ -116,6 +116,8 @@ export async function leave(gameId: number) {
 
 /** Starts a Plus (player) or Pro (venue) request. Nothing switches on until an admin approves it. */
 async function requestSubscription(userId: number, amount: number) {
+  // an unpaid request for another plan is dropped, so the reference always matches the amount shown
+  await db.payment.updateMany({ where: { userId, gameId: null, status: "pending", amount: { not: amount } }, data: { status: "rejected" } });
   const open = await db.payment.findFirst({ where: { userId, gameId: null, status: "pending" } });
   const payment = open ?? (await db.payment.create({ data: { userId, amount, method: "JAZZCASH", status: "pending" } }));
   refresh();
@@ -124,9 +126,17 @@ async function requestSubscription(userId: number, amount: number) {
 
 export async function buyPlus(plan: "trial" | "month") {
   const me = await requireRole("PLAYER");
+  if (plan !== "trial" && !PLUS_MONTH_OPEN) throw new Error("The monthly plan is not open yet");
   if (plan === "trial" && (await db.payment.count({ where: { userId: me.id, gameId: null, status: "paid" } })))
     throw new Error("The trial is only for your first time on Plus");
   return requestSubscription(me.id, plan === "trial" ? A.plusTrialPrice : A.playerSubscription);
+}
+
+/** Withdraws an unpaid Plus request so the player can pick a plan again. */
+export async function cancelPlusRequest() {
+  const me = await requireRole("PLAYER");
+  await db.payment.updateMany({ where: { userId: me.id, gameId: null, status: "pending" }, data: { status: "rejected" } });
+  refresh();
 }
 
 export async function buyPro() {
