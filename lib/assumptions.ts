@@ -38,7 +38,10 @@ export const A = {
   ratingMax: 5.0,
   currency: "Rs",
   timezone: "Asia/Karachi",
-  areas: ["Clifton", "DHA", "Gulshan", "North Nazimabad", "PECHS"],
+  areas: [
+    "Bahadurabad", "Clifton", "DHA", "Federal B Area", "Gulistan-e-Johar", "Gulshan", "Korangi", "Malir",
+    "Nazimabad", "North Nazimabad", "PECHS", "Saddar",
+  ],
 } as const;
 
 export const DEFAULT_TIERS = [
