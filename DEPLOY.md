@@ -3,7 +3,7 @@
 The repo includes a Blueprint (`render.yaml`): one web service and one PostgreSQL database.
 
 ## Steps
-1. Push this folder to a GitHub repository (it is not a git repo yet: `git init`, commit, push).
+1. Push to GitHub (already done: `github.com/syedkazimm/MatchPlay`, branch `main`).
 2. In Render: **New ▸ Blueprint**, pick the repository. Render reads `render.yaml`.
 3. When asked, enter:
    - `ADMIN_EMAIL` – the first admin's email
@@ -28,4 +28,4 @@ The repo includes a Blueprint (`render.yaml`): one web service and one PostgreSQ
 - **Free web services sleep** after inactivity and take about a minute to wake. Use a paid plan for launch day.
 - **Loading demo data on Render** (for a presentation): set `DEMO_MODE=true` on the service, open **Shell**, run `npm run seed`. This wipes every table. Never do this on a database holding real players.
 - **Payments are manual.** Players transfer to the account in `lib/assumptions.ts` (`PAY_TO`) and WhatsApp a screenshot. Approve each one under Admin ▸ Payments, only after the money shows in the account, and send refunds by hand.
-- **Not built yet:** password reset, email verification, rate limiting on sign-in and sign-up, venue-owner self sign-up, backups beyond Render's own.
+- **Not built yet:** password reset, email verification, rate limiting on sign-in and sign-up, backups beyond Render's own.

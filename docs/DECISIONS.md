@@ -4,9 +4,9 @@ Ambiguities in the brief, resolved with the simplest option that supports the de
 
 - **Demo clock.** The app uses a virtual "now" (seed day, 2:00 PM Karachi) plus an offset advanced by *Simulate time*. It does not follow the wall clock, so the demo is the same whenever it is run. Seeded games are relative to that day.
 - **Prisma 6** (not 7). The database is PostgreSQL (originally SQLite). Enum-like fields and `tierBands` stay plain strings.
-- **Payments are immediate.** A player is only seated after the (mock) payment succeeds, so `GamePlayer` rows exist only for paid players. `pending` is kept in the schema but unused by the UI.
+- **Payments are manual transfers** (replaced the original mock checkout, December 2026). Joining holds a spot with a `pending` payment; the player sends the share by JazzCash and WhatsApps the screenshot; the admin marks it `paid` or `rejected` (spot freed). Refunds are `refund_due` until sent by hand, then `refunded`.
 - **Late cancel after a game is confirmed.** The share is forfeited to the venue, the spot reopens, teams are cleared and rebalanced when the spot is refilled. The court stays booked because the forfeited share covers it.
-- **Unfilled games** are cancelled and fully refunded `fillCutoffHours` (3h) before start, evaluated when time is advanced.
+- **Unfilled games** are cancelled and fully refunded `fillCutoffHours` (3h) before start, evaluated whenever a player page or Admin ▸ Payments loads (and when demo time is advanced).
 - **Result entry** opens 1 hour after the start time. Each side enters the score from its own perspective. Matching scores confirm and update ratings; different scores mark the game `disputed` with ratings on hold. "They agree / disagree" buttons stand in for the other side in the demo.
 - **Rating maths.** Elo on team averages, expected score `1/(1+10^((b-a)/1.6))`, K = 0.08 (0.16 while provisional: fewer than 2 games). Clamped to 1.0–5.0.
 - **Provisional players** are hidden from leaderboards until 2 confirmed games.
@@ -29,7 +29,7 @@ Ambiguities in the brief, resolved with the simplest option that supports the de
 - **Demo mode flag** (`DEMO_MODE`). Off in production: real clock, no Demo menu, the demo actions throw, and the seed script refuses to run because it truncates every table.
 - **`prisma/bootstrap.ts`** is the production setup: sport templates plus the first admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD`. It never deletes anything.
 - **Signups count** is `User.selfSignup = true` (set only by the public sign-up form). Seeded players are not counted, so it starts at zero and a demo reseed also resets it to zero.
-- **Only players can sign up.** Venue and admin accounts are provisioned.
+- **Players and venue owners can sign up**; venues stay hidden until an admin approves them. Admin accounts are provisioned.
 - **Concurrency:** joining a game runs in a Serializable transaction, and flipping a game to Confirmed is a single conditional update, so two simultaneous last-spot payments cannot double-book or overfill.
-- **Unfilled-game cleanup** moved from the demo clock into `sweepUnfilled`, called by a Render cron job through `/api/cron/sweep` (bearer secret).
+- **Unfilled-game cleanup** moved from the demo clock into `sweepUnfilled`. The Render cron job was later removed; it now runs on page loads. `/api/cron/sweep` still exists but nothing calls it.
 - **Sign-in and sign-up** are one screen with no demo shortcuts; the "how we earn" section was removed from sign-in (the numbers remain on the admin dashboard).
