@@ -6,8 +6,8 @@ import TransferDetails from "@/components/TransferDetails";
 import { A, PLUS_MONTH_OPEN } from "@/lib/assumptions";
 import { getNow } from "@/lib/demo";
 import { cancelPlusRequest } from "@/app/actions";
-import { plusIsActive } from "@/lib/payments";
-import { rs, fmtDay } from "@/lib/format";
+import { plusIsActive, paymentFor, PAYMENT_STATUS } from "@/lib/payments";
+import { rs, fmtDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,8 @@ export default async function Plus() {
   const me = await requireRole("PLAYER");
   const now = await getNow();
   const active = plusIsActive(me, now);
-  const subs = await db.payment.findMany({ where: { userId: me.id, gameId: null, status: { in: ["pending", "paid"] } } });
+  const history = await db.payment.findMany({ where: { userId: me.id, gameId: null }, orderBy: { id: "desc" } });
+  const subs = history.filter((p) => p.status === "pending" || p.status === "paid");
   // while the monthly plan is closed, an old unpaid request for it is not shown
   const waiting = subs.find((p) => p.status === "pending" && (PLUS_MONTH_OPEN || p.amount === A.plusTrialPrice));
   const trialUsed = subs.some((p) => p.status === "paid");
@@ -33,7 +34,7 @@ export default async function Plus() {
           {PERKS.map((p) => <li key={p} className="py-3">{p}</li>)}
         </ul>
         {active ? (
-          <p className="rounded-md bg-turf-tint p-4 font-bold text-turf">You&apos;re a Plus member{me.plusUntil ? ` until ${fmtDay(me.plusUntil, now)}` : ""}.</p>
+          <p className="rounded-md bg-turf-tint p-4 font-bold text-turf">{me.plusUntil ? `Your subscription ends on ${fmtDate(me.plusUntil)}.` : "You're a Plus member."} Nothing renews automatically.</p>
         ) : waiting ? (
           <div className="space-y-4">
             <TransferDetails amount={waiting.amount} reference={waiting.id} what={`MatchPlay Plus (${me.name})`} />
@@ -61,7 +62,26 @@ export default async function Plus() {
             <p className="mt-4 text-sm text-muted">Pay by JazzCash. Nothing renews automatically.</p>
           </>
         )}
+        {!active && me.plusUntil && !waiting && <p className="mt-4 text-sm text-muted">Your last subscription ended on {fmtDate(me.plusUntil)}.</p>}
       </div>
+      {history.length > 0 && (
+        <section className="card mt-6 overflow-x-auto">
+          <h2 className="p-4 pb-2 text-2xl font-bold">Your Plus payments</h2>
+          <table className="w-full text-left">
+            <thead><tr className="border-b-2 border-ink text-sm text-muted"><th className="p-3">Plan</th><th className="p-3">Amount</th><th className="p-3">Status</th><th className="p-3">Plus until</th></tr></thead>
+            <tbody className="divide-y divide-line">
+              {history.map((p) => (
+                <tr key={p.id}>
+                  <td className="p-3">{paymentFor(p, me.role)}<div className="text-sm text-muted">MP-{p.id} · {fmtDate(p.createdAt)}</div></td>
+                  <td className="num p-3">{rs(p.amount)}</td>
+                  <td className="p-3">{PAYMENT_STATUS[p.status] ?? p.status}</td>
+                  <td className="p-3">{p.coversUntil ? fmtDate(p.coversUntil) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
     </div>
   );
 }

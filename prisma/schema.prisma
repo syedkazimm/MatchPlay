@@ -162,8 +162,10 @@ model Payment {
   userId    Int
   amount    Int
   method    String // JAZZCASH | EASYPAISA
-  status    String // pending|paid|forfeited|refunded
+  status    String // pending|paid|rejected|withdrawn|refund_due|refunded|forfeited
   createdAt DateTime @default(now())
+  decidedAt   DateTime? // real time (not the demo clock) when the admin approved/rejected it, sent the refund, or the player withdrew it
+  coversUntil DateTime? // Plus: when the membership this payment bought ends
   game      Game?    @relation(fields: [gameId], references: [id])
   user      User     @relation(fields: [userId], references: [id])
 }

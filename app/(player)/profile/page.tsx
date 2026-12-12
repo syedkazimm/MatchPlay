@@ -8,7 +8,7 @@ import RatingCard from "@/components/RatingCard";
 import { RatingChart } from "@/components/charts";
 import { PageHeader, Scoreboard } from "@/components/ui";
 import { reliabilityPct } from "@/lib/booking";
-import { fmtWhen } from "@/lib/format";
+import { fmtWhen, fmtDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +26,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
   const total = me.relJoined;
   return (
     <>
-      <PageHeader title={me.name} sub={`${me.age}, ${me.area}, Karachi`} right={plusIsActive(me, await getNow()) ? <span className="tag bg-ball text-ink">Plus member</span> : <Link href="/plus" className="btn btn-ghost">Get Plus</Link>} />
+      <PageHeader title={me.name} sub={`${me.age}, ${me.area}, Karachi`} right={plusIsActive(me, await getNow()) ? <span className="tag bg-ball text-ink">{me.plusUntil ? `Plus until ${fmtDate(me.plusUntil)}` : "Plus member"}</span> : <Link href="/plus" className="btn btn-ghost">Get Plus</Link>} />
       <Scoreboard items={[
         { label: "Reliability", value: `${rel}% reliable`, sub: `${me.relAttended} of ${total} games attended` },
         { label: "Games played", value: ps.reduce((s, p) => s + p.gamesPlayed, 0), sub: `${ps.length} sports` },

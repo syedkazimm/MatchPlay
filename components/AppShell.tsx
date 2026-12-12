@@ -29,6 +29,7 @@ const NAV: Record<Role, NavItem[]> = {
     { href: "/admin/revenue", label: "Revenue" },
     { href: "/admin/signups", label: "Signups" },
     { href: "/admin/payments", label: "Payments" },
+    { href: "/admin/players", label: "Players" },
     { href: "/admin/venues", label: "Venues" },
     { href: "/admin/sports", label: "Sports and unlocks" },
   ],

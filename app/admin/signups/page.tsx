@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHeader, Scoreboard, Empty } from "@/components/ui";
@@ -53,7 +54,7 @@ export default async function AdminSignups() {
               <tbody className="divide-y divide-line">
                 {recent.map((u) => (
                   <tr key={u.id}>
-                    <td className="p-3 font-semibold">{u.name}</td><td className="p-3 text-muted">{u.email}</td>
+                    <td className="p-3"><Link href={`/admin/players/${u.id}`} className="font-semibold text-court underline">{u.name}</Link></td><td className="p-3 text-muted">{u.email}</td>
                     <td className="hidden p-3 sm:table-cell">{u.area}</td>
                     <td className="p-3 text-right">{u.createdAt.toLocaleDateString("en-US", { timeZone: A.timezone, day: "numeric", month: "short", year: "numeric" })}</td>
                   </tr>

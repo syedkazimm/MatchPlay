@@ -117,7 +117,7 @@ export async function leave(gameId: number) {
 /** Starts a Plus (player) or Pro (venue) request. Nothing switches on until an admin approves it. */
 async function requestSubscription(userId: number, amount: number) {
   // an unpaid request for another plan is dropped, so the reference always matches the amount shown
-  await db.payment.updateMany({ where: { userId, gameId: null, status: "pending", amount: { not: amount } }, data: { status: "rejected" } });
+  await db.payment.updateMany({ where: { userId, gameId: null, status: "pending", amount: { not: amount } }, data: { status: "withdrawn", decidedAt: new Date() } });
   const open = await db.payment.findFirst({ where: { userId, gameId: null, status: "pending" } });
   const payment = open ?? (await db.payment.create({ data: { userId, amount, method: "JAZZCASH", status: "pending" } }));
   refresh();
@@ -135,7 +135,7 @@ export async function buyPlus(plan: "trial" | "month") {
 /** Withdraws an unpaid Plus request so the player can pick a plan again. */
 export async function cancelPlusRequest() {
   const me = await requireRole("PLAYER");
-  await db.payment.updateMany({ where: { userId: me.id, gameId: null, status: "pending" }, data: { status: "rejected" } });
+  await db.payment.updateMany({ where: { userId: me.id, gameId: null, status: "pending" }, data: { status: "withdrawn", decidedAt: new Date() } });
   refresh();
 }
 
@@ -153,7 +153,7 @@ export async function verifyPayment(paymentId: number, received: boolean) {
 
 export async function markRefunded(paymentId: number) {
   await requireRole("ADMIN");
-  await db.payment.updateMany({ where: { id: paymentId, status: "refund_due" }, data: { status: "refunded" } });
+  await db.payment.updateMany({ where: { id: paymentId, status: "refund_due" }, data: { status: "refunded", decidedAt: new Date() } });
   refresh();
 }
 

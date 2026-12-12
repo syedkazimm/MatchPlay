@@ -5,7 +5,8 @@ import { sweepUnfilled } from "@/lib/booking";
 import { verifyPayment, markRefunded } from "@/app/actions";
 import { PageHeader, Empty } from "@/components/ui";
 import { rs, fmtWhen } from "@/lib/format";
-import { A } from "@/lib/assumptions";
+import Link from "next/link";
+import { paymentFor } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
 
@@ -22,8 +23,8 @@ export default async function AdminPayments() {
     <div key={p.id} className="card flex flex-wrap items-center justify-between gap-4 p-4">
       <div className="min-w-0">
         <div><span className="num text-2xl">{rs(p.amount)}</span> <b>MP-{p.id}</b> · {p.method === "JAZZCASH" ? "JazzCash" : "Easypaisa"}</div>
-        <div><b>{p.user.name}</b> · {p.user.phone || "no phone"} · {p.user.email}</div>
-        <div className="text-sm text-muted">{p.game ? `${p.game.sport.name} at ${p.game.venue.name}, ${fmtWhen(p.game.startsAt, now)}` : p.user.role === "VENUE" ? "Venue Pro" : p.amount === A.plusTrialPrice ? "MatchPlay Plus, 3-day trial" : "MatchPlay Plus, 1 month"}</div>
+        <div>{p.user.role === "PLAYER" ? <Link href={`/admin/players/${p.user.id}`} className="font-bold text-court underline">{p.user.name}</Link> : <b>{p.user.name}</b>} · {p.user.phone || "no phone"} · {p.user.email}</div>
+        <div className="text-sm text-muted">{paymentFor(p, p.user.role, p.game)}{p.game ? `, ${fmtWhen(p.game.startsAt, now)}` : ""}</div>
       </div>
       <div className="flex gap-2">
         {p.status === "pending" ? (

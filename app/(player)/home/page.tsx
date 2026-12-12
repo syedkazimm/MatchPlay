@@ -6,7 +6,8 @@ import { gameViews, sortForYou } from "@/lib/queries";
 import GameCard from "@/components/GameCard";
 import { TierBadge, Scoreboard, Empty, PageHeader } from "@/components/ui";
 import { reliabilityPct } from "@/lib/booking";
-import { rs } from "@/lib/format";
+import { rs, fmtDate } from "@/lib/format";
+import { plusStatus } from "@/lib/payments";
 import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,9 @@ export default async function Home() {
   const feed = await gameViews({ status: { in: ["open", "confirmed"] }, startsAt: { gte: now, lte: new Date(now.getTime() + 7 * 864e5) } }, me);
   const forYou = sortForYou(feed).slice(0, 3);
   const ranked = mySports.filter((s) => !s.provisional);
+  const plus = plusStatus(me, now);
+  const endingSoon = plus.state === "active" && plus.daysLeft != null && plus.daysLeft <= 3;
+  const recentlyEnded = plus.state === "ended" && now.getTime() - plus.until!.getTime() < 14 * 864e5;
 
   return (
     <>
@@ -31,6 +35,14 @@ export default async function Home() {
       {needsResult.length > 0 && (
         <Link href={`/games/${needsResult[0].id}`} className="mb-6 block rounded-lg border-2 border-ink bg-ball p-4">
           <b>How did it go?</b> Submit the score for your {needsResult[0].sport.name} game.
+        </Link>
+      )}
+
+      {(endingSoon || recentlyEnded) && (
+        <Link href="/plus" role="status" className={`mb-6 block rounded-lg border-2 p-4 ${endingSoon ? "border-sand bg-sand-tint" : "border-clay bg-clay-tint"}`}>
+          {endingSoon
+            ? <><b>Your Plus subscription ends on {fmtDate(plus.until!)}.</b> {daysText(plus.daysLeft!)} Nothing renews automatically.</>
+            : <><b>Your Plus subscription ended on {fmtDate(plus.until!)}.</b> See your options on the Plus page.</>}
         </Link>
       )}
 
@@ -68,11 +80,23 @@ export default async function Home() {
           </div>
           <div className="card p-4">
             <h2 className="text-xl font-bold">MatchPlay Plus</h2>
-            <p className="text-muted">Priority matching and reminders, {rs(700)} a month.</p>
-            <Link href="/plus" className="btn btn-ghost btn-sm mt-3">See what&apos;s included</Link>
+            {plus.state === "active" ? (
+              <p>{plus.until ? <>Your subscription ends on <b>{fmtDate(plus.until)}</b>.</> : "You're a Plus member."}</p>
+            ) : plus.state === "ended" ? (
+              <p>Your subscription ended on <b>{fmtDate(plus.until!)}</b>.</p>
+            ) : (
+              <p className="text-muted">Priority matching and reminders, {rs(700)} a month.</p>
+            )}
+            <Link href="/plus" className="btn btn-ghost btn-sm mt-3">{plus.state === "never" ? "See what's included" : "Manage Plus"}</Link>
           </div>
         </aside>
       </div>
     </>
   );
+}
+
+function daysText(days: number) {
+  if (days < 1) return "That's less than a day away.";
+  const n = Math.floor(days);
+  return `That's ${n} day${n === 1 ? "" : "s"} away.`;
 }

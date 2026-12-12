@@ -16,3 +16,6 @@ export const fmtDay = (d: Date, now: Date) => {
 export const fmtWhen = (d: Date, now: Date) => `${fmtDay(d, now)} · ${fmtTime(d)}`;
 export const karachiHour = (d: Date) => Number(d.toLocaleTimeString("en-GB", { ...tz, hour: "2-digit", hour12: false }).slice(0, 2));
 export const karachiWeekday = (d: Date) => d.toLocaleDateString("en-US", { ...tz, weekday: "long" });
+/** Full date and time, e.g. "Sat, 12 Dec 2026, 9:00 PM". */
+export const fmtDate = (d: Date) =>
+  `${d.toLocaleDateString("en-GB", { ...tz, weekday: "short", day: "numeric", month: "short", year: "numeric" })}, ${fmtTime(d)}`;

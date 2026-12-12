@@ -77,7 +77,7 @@ export async function reserveSpot(gameId: number, userId: number, now: Date) {
 
 /** Admin saw the money arrive. Games: seat is paid (and may auto-book). Subscriptions: switch them on. */
 export async function approvePayment(paymentId: number, now = new Date()) {
-  const claimed = await db.payment.updateMany({ where: { id: paymentId, status: "pending" }, data: { status: "paid" } });
+  const claimed = await db.payment.updateMany({ where: { id: paymentId, status: "pending" }, data: { status: "paid", decidedAt: new Date() } });
   if (claimed.count !== 1) return; // already handled
   const p = await db.payment.findUniqueOrThrow({ where: { id: paymentId }, include: { user: true } });
   if (p.gameId) {
@@ -89,7 +89,9 @@ export async function approvePayment(paymentId: number, now = new Date()) {
       await db.fee.create({ data: { venueId: v.id, amount: p.amount, type: "PRO" } });
     }
   } else {
-    await db.user.update({ where: { id: p.userId }, data: { plusActive: true, plusUntil: plusEndsAt(p.amount, p.user.plusUntil, now) } });
+    const until = plusEndsAt(p.amount, p.user.plusUntil, now);
+    await db.user.update({ where: { id: p.userId }, data: { plusActive: true, plusUntil: until } });
+    await db.payment.update({ where: { id: paymentId }, data: { coversUntil: until } });
     await db.fee.create({ data: { amount: p.amount, type: "PLUS" } });
   }
 }
@@ -97,7 +99,7 @@ export async function approvePayment(paymentId: number, now = new Date()) {
 /** No money arrived: close the payment and free the spot. Works for pending payments and refunds owed. */
 export async function rejectPayment(paymentId: number) {
   const p = await db.payment.findUniqueOrThrow({ where: { id: paymentId } });
-  const claimed = await db.payment.updateMany({ where: { id: paymentId, status: { in: ["pending", "refund_due"] } }, data: { status: "rejected" } });
+  const claimed = await db.payment.updateMany({ where: { id: paymentId, status: { in: ["pending", "refund_due"] } }, data: { status: "rejected", decidedAt: new Date() } });
   if (claimed.count !== 1 || p.status !== "pending" || !p.gameId) return;
   const removed = await db.gamePlayer.deleteMany({ where: { gameId: p.gameId, userId: p.userId, paymentStatus: "pending" } });
   if (removed.count) await db.user.update({ where: { id: p.userId }, data: { relJoined: { decrement: 1 } } });
