@@ -38,7 +38,7 @@ const FEMALE = ["Ayesha Noor", "Sana Mirza", "Hira Aslam", "Mehwish Anwar", "Zar
 async function wipe() {
   // one statement; RESTART IDENTITY makes ids identical after every reset
   await db.$executeRawUnsafe(
-    'TRUNCATE TABLE "Session","Fee","RatingHistory","Result","Payment","GamePlayer","Booking","Game","Slot","Court","Venue","PlayerSport","SportSignup","Sport","User","DemoState" RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE "Session","Fee","RatingHistory","Result","Payment","GamePlayer","Booking","Game","Slot","Court","Venue","PlayerSport","SportSignup","Sport","User","DemoState","DateEdit" RESTART IDENTITY CASCADE',
   );
 }
 

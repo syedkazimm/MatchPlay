@@ -15,6 +15,7 @@ import {
 } from "@/lib/booking";
 import { ratingFromAssessment } from "@/lib/rating";
 import { topUpSlots } from "@/lib/slots";
+import { fromKarachiInput } from "@/lib/format";
 
 const refresh = () => revalidatePath("/", "layout");
 
@@ -289,4 +290,36 @@ export async function rejectVenue(venueId: number) {
     if (!(await tx.venue.count({ where: { ownerId: venue.ownerId } }))) await tx.user.delete({ where: { id: venue.ownerId } });
   });
   refresh();
+}
+
+// ---------- admin: hidden date editor (/admin/edit-dates) ----------
+/** Changes a player's sign-up date, or a payment's requested/decided date. Every change is logged in DateEdit. */
+export async function editDate(fd: FormData) {
+  const admin = await requireRole("ADMIN");
+  const model = fd.get("model") === "Payment" ? "Payment" : "User";
+  const field = model === "Payment" && fd.get("field") === "decidedAt" ? "decidedAt" : "createdAt";
+  const recordId = Number(fd.get("recordId"));
+  const playerId = Number(fd.get("playerId"));
+  const back = (msg: string, ok = false) => redirect(`/admin/edit-dates?player=${playerId}&${ok ? "saved" : "error"}=${encodeURIComponent(msg)}`);
+  const value = fromKarachiInput(String(fd.get("value") ?? ""));
+  if (!value) back("That date and time is not valid.");
+  if (value!.getTime() > Date.now()) back("Dates cannot be in the future.");
+
+  let old: Date | null;
+  if (model === "User") {
+    const u = await db.user.findFirst({ where: { id: recordId, role: "PLAYER" } });
+    if (!u) return back("Player not found.");
+    old = u.createdAt;
+    await db.user.update({ where: { id: recordId }, data: { createdAt: value! } });
+  } else {
+    const p = await db.payment.findFirst({ where: { id: recordId, userId: playerId } });
+    if (!p) return back("Payment not found.");
+    if (field === "decidedAt" && value! < p.createdAt) back("A payment cannot be decided before it was made.");
+    if (field === "createdAt" && p.decidedAt && value! > p.decidedAt) back("A payment cannot be made after it was decided.");
+    old = p[field];
+    await db.payment.update({ where: { id: recordId }, data: { [field]: value! } });
+  }
+  await db.dateEdit.create({ data: { adminId: admin.id, model, recordId, field, oldValue: old, newValue: value! } });
+  refresh();
+  back(model === "User" ? "Sign-up date saved." : `MP-${recordId} saved.`, true);
 }

@@ -19,3 +19,13 @@ export const karachiWeekday = (d: Date) => d.toLocaleDateString("en-US", { ...tz
 /** Full date and time, e.g. "Sat, 12 Dec 2026, 9:00 PM". */
 export const fmtDate = (d: Date) =>
   `${d.toLocaleDateString("en-GB", { ...tz, weekday: "short", day: "numeric", month: "short", year: "numeric" })}, ${fmtTime(d)}`;
+
+// Karachi is UTC+5 all year (no daylight saving), so date inputs convert with a fixed offset.
+/** For <input type="datetime-local">: the Karachi wall-clock time, e.g. "2026-12-13T14:00". */
+export const toKarachiInput = (d: Date) => new Date(d.getTime() + 5 * 36e5).toISOString().slice(0, 16);
+/** Reads a datetime-local value as Karachi time. Returns null if it is not a valid date. */
+export function fromKarachiInput(v: string) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v)) return null;
+  const d = new Date(`${v}:00+05:00`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}

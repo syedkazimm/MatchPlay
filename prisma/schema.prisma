@@ -221,3 +221,15 @@ model Session {
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
+
+// Every date an admin changed by hand on the hidden date editor, so the original is never lost
+model DateEdit {
+  id        Int      @id @default(autoincrement())
+  adminId   Int
+  model     String // User | Payment
+  recordId  Int
+  field     String // createdAt | decidedAt
+  oldValue  DateTime?
+  newValue  DateTime
+  createdAt DateTime @default(now())
+}
