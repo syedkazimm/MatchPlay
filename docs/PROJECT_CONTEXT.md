@@ -42,7 +42,7 @@ One responsive website. Visitors see a public landing page at `/` with Sign in a
 
 **Admin players page:** search by name, email or phone, filter by Plus state, and open a player to see every Plus and game payment: when it was requested and decided (real time, not the demo clock), its status, and for Plus the end date it bought. Payments decided before 12 December have no decided date, and player-withdrawn Plus requests from before then show as "Not received".
 
-**Hidden date editor:** `/admin/edit-dates` (admin only, not in the nav, not linked anywhere). Find a player, then change their account-created date and each payment's made/decided dates, in Karachi time. No future dates; a payment cannot be decided before it was made. Every change is stored in `DateEdit` (old and new value, which admin) and shown as a change log on that page. Changing dates moves the Signups chart and history tables but not Plus end dates.
+**Hidden date editor:** `/admin/edit-dates` (admin only, not in the nav, not linked anywhere). It opens on a list of every player (with an optional filter); click one to change their account-created date and each payment's made/decided dates, in Karachi time. No future dates; a payment cannot be decided before it was made. Every change is stored in `DateEdit` (old and new value, which admin) and shown as a change log on that page. Changing dates moves the Signups chart and history tables but not Plus end dates.
 
 **Admin signups page:** counts only players who used the public sign-up form (`User.selfSignup`), so it starts at zero at launch. Venue owners and seeded demo players are not counted.
 

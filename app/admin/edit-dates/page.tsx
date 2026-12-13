@@ -33,9 +33,12 @@ export default async function EditDates({ searchParams }: { searchParams: Promis
   const q = (sp.q ?? "").trim();
   const playerId = Number(sp.player);
   const player = Number.isInteger(playerId) && playerId > 0 ? await db.user.findFirst({ where: { id: playerId, role: "PLAYER" } }) : null;
-  const matches = !player && q
-    ? await db.user.findMany({ where: { role: "PLAYER", OR: [{ name: { contains: q, mode: "insensitive" } }, { email: { contains: q, mode: "insensitive" } }, { phone: { contains: q } }] }, take: 20, orderBy: { name: "asc" } })
-    : [];
+  // every player, or only those matching the optional filter
+  const matches = player ? [] : await db.user.findMany({
+    where: { role: "PLAYER", ...(q && { OR: [{ name: { contains: q, mode: "insensitive" } }, { email: { contains: q, mode: "insensitive" } }, { phone: { contains: q } }] }) },
+    include: { _count: { select: { payments: true } } },
+    orderBy: { name: "asc" },
+  });
   const payments = player ? await db.payment.findMany({ where: { userId: player.id }, include: { game: { include: { sport: true, venue: true } } }, orderBy: { id: "desc" } }) : [];
   const log = player
     ? await db.dateEdit.findMany({ where: { OR: [{ model: "User", recordId: player.id }, { model: "Payment", recordId: { in: payments.map((p) => p.id) } }] }, orderBy: { id: "desc" }, take: 30 })
@@ -50,16 +53,23 @@ export default async function EditDates({ searchParams }: { searchParams: Promis
       {!player ? (
         <>
           <form className="mb-4 flex gap-2" action="/admin/edit-dates">
-            <input name="q" defaultValue={q} placeholder="Find a player by name, email or phone" aria-label="Find a player" className="input flex-1" />
-            <button className="btn btn-primary">Find</button>
+            <input name="q" defaultValue={q} placeholder="Filter by name, email or phone (optional)" aria-label="Filter players" className="input flex-1" />
+            <button className="btn btn-ghost">Filter</button>
+            {q && <Link href="/admin/edit-dates" className="btn btn-ghost">Clear</Link>}
           </form>
-          {q && (matches.length === 0 ? <Empty title="No players found." /> : (
+          <h2 className="mb-2 text-2xl font-bold">{q ? `Players matching "${q}"` : "All players"} ({matches.length})</h2>
+          {matches.length === 0 ? <Empty title="No players found." /> : (
             <ul className="card divide-y divide-line">
               {matches.map((u) => (
-                <li key={u.id}><Link href={`/admin/edit-dates?player=${u.id}`} className="block p-3 hover:bg-court-tint"><b>{u.name}</b> <span className="text-muted">· {u.email ?? "no email"} · joined {fmtDate(u.createdAt)}</span></Link></li>
+                <li key={u.id}>
+                  <Link href={`/admin/edit-dates?player=${u.id}`} className="flex flex-wrap items-center justify-between gap-x-4 p-3 hover:bg-court-tint">
+                    <span><b>{u.name}</b> <span className="text-muted">· {u.email ?? "no email"}</span></span>
+                    <span className="text-sm text-muted">joined {fmtDate(u.createdAt)} · {u._count.payments} payment{u._count.payments === 1 ? "" : "s"}</span>
+                  </Link>
+                </li>
               ))}
             </ul>
-          ))}
+          )}
         </>
       ) : (
         <div className="space-y-6">
