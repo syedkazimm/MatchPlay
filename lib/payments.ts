@@ -26,7 +26,7 @@ export const isCardValidPin = (pin: string) => /^\d{4}$/.test(pin);
 export const plusIsActive = (u: { plusActive: boolean; plusUntil: Date | null }, now: Date) =>
   u.plusActive && (!u.plusUntil || u.plusUntil.getTime() > now.getTime());
 
-/** When Plus ends after paying `amount`: the trial price buys the trial, anything else a month. Unused days carry over. */
+/** When Plus ends after paying `amount`: the 3-day price buys 3 days, anything else a month. Unused days carry over. */
 export function plusEndsAt(amount: number, currentEnd: Date | null, now: Date) {
   const days = amount === A.plusTrialPrice ? A.plusTrialDays : A.plusDays;
   const from = currentEnd && currentEnd > now ? currentEnd : now;
@@ -47,7 +47,7 @@ export function plusStatus(u: { plusActive: boolean; plusUntil: Date | null }, n
 export function paymentFor(p: { gameId: number | null; amount: number }, role: string, game?: { sport: { name: string }; venue: { name: string } } | null) {
   if (p.gameId) return game ? `${game.sport.name} at ${game.venue.name}` : "Game share";
   if (role === "VENUE") return "Venue Pro";
-  return p.amount === A.plusTrialPrice ? `MatchPlay Plus, ${A.plusTrialDays}-day trial` : `MatchPlay Plus, ${A.plusDays} days`;
+  return p.amount === A.plusTrialPrice ? `MatchPlay Plus, ${A.plusTrialDays} days` : `MatchPlay Plus, ${A.plusDays} days`;
 }
 
 export const PAYMENT_STATUS: Record<string, string> = {

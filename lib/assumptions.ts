@@ -1,7 +1,7 @@
 // All business constants live here. Placeholders are labelled as assumptions in the UI.
 
 /** Players transfer money to this account by hand and WhatsApp a screenshot; an admin then approves it. */
-/** Testing phase: only the Plus trial can be bought. Set to true to open the monthly plan. */
+/** Testing phase: only the 3-day Plus plan can be bought (again each time it ends). Set to true to open the monthly plan. */
 export const PLUS_MONTH_OPEN: boolean = false;
 
 export const PAY_TO = {
@@ -18,7 +18,7 @@ export const A = {
   offPeakFee: 0.1, // our model
   playerSubscription: 700, // Rs/month (our model)
   plusDays: 30,
-  plusTrialPrice: 70, // Rs, once per player
+  plusTrialPrice: 70, // Rs for 3 days; can be bought again whenever Plus has ended
   plusTrialDays: 3,
   venuePro: 5000, // Rs/month (placeholder)
   playersPakistan: 1_000_000, // placeholder

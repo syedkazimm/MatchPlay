@@ -21,9 +21,8 @@ export default async function Plus() {
   const subs = history.filter((p) => p.status === "pending" || p.status === "paid");
   // while the monthly plan is closed, an old unpaid request for it is not shown
   const waiting = subs.find((p) => p.status === "pending" && (PLUS_MONTH_OPEN || p.amount === A.plusTrialPrice));
-  const trialUsed = subs.some((p) => p.status === "paid");
   const plans = [
-    { id: "trial", price: A.plusTrialPrice, name: `${A.plusTrialDays}-day trial`, note: "Try it once before you commit.", button: "Start the trial", closed: trialUsed ? "Already used" : "" },
+    { id: "trial", price: A.plusTrialPrice, name: `${A.plusTrialDays} days`, note: `${A.plusTrialDays} days of Plus. Buy it again any time it ends.`, button: subs.some((p) => p.status === "paid") ? "Subscribe again" : "Get 3 days", closed: "" },
     { id: "month", price: A.playerSubscription, name: "1 month", note: `${A.plusDays} days of Plus.`, button: "Get a month", closed: PLUS_MONTH_OPEN ? "" : "Coming soon" },
   ];
   return (

@@ -22,7 +22,7 @@ It started as a demo for a university entrepreneurship evaluation and is now bei
 ### Revenue model
 1. 10% fee on off-peak bookings MatchPlay brings to a venue.
 2. Venue Pro subscription: Rs 5,000/month (placeholder). Approved by the admin like any payment; once on, it **never expires** (there is no `proUntil`).
-3. MatchPlay Plus for players: Rs 700 for 30 days, or a one-time Rs 70 trial for 3 days. No auto-renewal; approved by the admin like any payment. Expiry is `User.plusUntil`; unused days carry over when buying again (`plusEndsAt` in `lib/payments.ts`). The trial can only be bought by someone who has never had a paid subscription. A player with an unpaid request can press "Change plan" to withdraw it. **Testing phase: only the trial can be bought**; both plans are shown but the monthly one says "Coming soon" until `PLUS_MONTH_OPEN` in `lib/assumptions.ts` is `true`.
+3. MatchPlay Plus for players: Rs 700 for 30 days, or Rs 70 for 3 days (internally still called the "trial": plan id `trial`, `A.plusTrialPrice`). No auto-renewal; approved by the admin like any payment. Expiry is `User.plusUntil`; unused days carry over when buying again (`plusEndsAt` in `lib/payments.ts`). The 3-day plan can be bought again whenever Plus is not active ("Subscribe again"); while it is active, checkout sends the player back to the Plus page. A player with an unpaid request can press "Change plan" to withdraw it. **Testing phase: only the 3-day plan can be bought**; both plans are shown but the monthly one says "Coming soon" until `PLUS_MONTH_OPEN` in `lib/assumptions.ts` is `true`.
 
 All business numbers and rules are in `lib/assumptions.ts`. Many are placeholders and are labelled as assumptions in the app.
 
@@ -42,7 +42,7 @@ One responsive website. Visitors see a public landing page at `/` with Sign in a
 
 **Admin players page:** search by name, email or phone, filter by Plus state, and open a player to see every Plus and game payment: when it was requested and decided (real time, not the demo clock), its status, and for Plus the end date it bought. Payments decided before 12 December have no decided date, and player-withdrawn Plus requests from before then show as "Not received".
 
-**Hidden date editor:** `/admin/edit-dates` (admin only, not in the nav, not linked anywhere). It opens on a list of every player (with an optional filter); click one to change their account-created date and each payment's made/decided dates, in Karachi time. No future dates; a payment cannot be decided before it was made. Every change is stored in `DateEdit` (old and new value, which admin) and shown as a change log on that page. Changing dates moves the Signups chart and history tables but not Plus end dates.
+**Hidden date editor:** `/admin/edit-dates` (admin only, not in the nav, not linked anywhere). It opens on a list of every venue owner and player, in two groups (with an optional filter by name, email, phone or venue); click one to change their account-created date and each payment's made/decided dates, in Karachi time. No future dates; a payment cannot be decided before it was made. Every change is stored in `DateEdit` (old and new value, which admin) and shown as a change log on that page. Changing dates moves the Signups chart and history tables but not Plus end dates.
 
 **Admin signups page:** counts only players who used the public sign-up form (`User.selfSignup`), so it starts at zero at launch. Venue owners and seeded demo players are not counted.
 
@@ -138,6 +138,7 @@ Free plan limits: the database expires after 30 days; the web service sleeps whe
 - [x] Mock wallet checkout replaced by manual JazzCash transfer + WhatsApp proof + Admin ▸ Payments approval, including refunds owed (8 Dec)
 - [x] JazzCash only (Easypaisa removed from checkout); Plus nav item highlighted (8 Dec)
 - [x] Plus trial and monthly plans with expiry; monthly shown as "Coming soon"; unpaid request can be changed (8–9 Dec)
+- [x] 3-day Plus plan can be bought again after Plus ends; venue owners added to the hidden date editor (16 Dec)
 - [x] More Karachi areas in sign-up and filters (12, including Gulistan-e-Johar) (12 Dec)
 - [x] Players see when Plus ends (Home banner 3 days before and 14 days after, Home card, Profile, Plus page with their Plus payments); Admin ▸ Players lists every player with Plus status and opens each player's subscription and payment history (12 Dec)
 - [x] 17 unit tests passing and type check clean (re-run 11 December)

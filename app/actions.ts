@@ -16,6 +16,7 @@ import {
 import { ratingFromAssessment } from "@/lib/rating";
 import { topUpSlots } from "@/lib/slots";
 import { fromKarachiInput } from "@/lib/format";
+import { plusIsActive } from "@/lib/payments";
 
 const refresh = () => revalidatePath("/", "layout");
 
@@ -128,8 +129,8 @@ async function requestSubscription(userId: number, amount: number) {
 export async function buyPlus(plan: "trial" | "month") {
   const me = await requireRole("PLAYER");
   if (plan !== "trial" && !PLUS_MONTH_OPEN) throw new Error("The monthly plan is not open yet");
-  if (plan === "trial" && (await db.payment.count({ where: { userId: me.id, gameId: null, status: "paid" } })))
-    throw new Error("The trial is only for your first time on Plus");
+  // the 3-day plan can be bought again whenever Plus is not running; it does not stack on an active membership
+  if (plan === "trial" && plusIsActive(me, await getNow())) throw new Error("You're already on Plus");
   return requestSubscription(me.id, plan === "trial" ? A.plusTrialPrice : A.playerSubscription);
 }
 
@@ -293,7 +294,7 @@ export async function rejectVenue(venueId: number) {
 }
 
 // ---------- admin: hidden date editor (/admin/edit-dates) ----------
-/** Changes a player's sign-up date, or a payment's requested/decided date. Every change is logged in DateEdit. */
+/** Changes a player's or venue owner's sign-up date, or a payment's requested/decided date. Every change is logged in DateEdit. */
 export async function editDate(fd: FormData) {
   const admin = await requireRole("ADMIN");
   const model = fd.get("model") === "Payment" ? "Payment" : "User";
@@ -307,8 +308,8 @@ export async function editDate(fd: FormData) {
 
   let old: Date | null;
   if (model === "User") {
-    const u = await db.user.findFirst({ where: { id: recordId, role: "PLAYER" } });
-    if (!u) return back("Player not found.");
+    const u = await db.user.findFirst({ where: { id: recordId, role: { in: ["PLAYER", "VENUE"] } } });
+    if (!u) return back("Account not found.");
     old = u.createdAt;
     await db.user.update({ where: { id: recordId }, data: { createdAt: value! } });
   } else {
