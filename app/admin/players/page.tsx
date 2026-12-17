@@ -19,11 +19,14 @@ export default async function AdminPlayers({ searchParams }: { searchParams: Pro
       role: "PLAYER",
       ...(q && { OR: [{ name: { contains: q, mode: "insensitive" } }, { email: { contains: q, mode: "insensitive" } }, { phone: { contains: q } }] }),
     },
-    include: { payments: { select: { amount: true, status: true } } },
+    include: { payments: { where: { gameId: null }, select: { amount: true, status: true } } }, // subscriptions only: old game pre-payments are not counted
     orderBy: { createdAt: "desc" },
   });
   const rows = players
-    .map((u) => ({ u, plus: plusStatus(u, now), paid: u.payments.filter((p) => p.status === "paid").reduce((s, p) => s + p.amount, 0) }))
+    .map((u) => {
+      const total = (s: string) => u.payments.filter((p) => p.status === s).reduce((t, p) => t + p.amount, 0);
+      return { u, plus: plusStatus(u, now), paid: total("paid"), waiting: total("pending") };
+    })
     .filter((r) => !sp.plus || r.plus.state === sp.plus);
   const filter = (v: string | undefined, label: string) => {
     const params = new URLSearchParams({ ...(q && { q }), ...(v && { plus: v }) });
@@ -46,12 +49,12 @@ export default async function AdminPlayers({ searchParams }: { searchParams: Pro
           <table className="w-full text-left">
             <thead><tr className="border-b-2 border-ink text-sm text-muted"><th className="p-3">Player</th><th className="hidden p-3 md:table-cell">Phone</th><th className="p-3">Plus</th><th className="p-3 text-right">Total paid</th></tr></thead>
             <tbody className="divide-y divide-line">
-              {rows.map(({ u, plus, paid }) => (
+              {rows.map(({ u, plus, paid, waiting }) => (
                 <tr key={u.id}>
                   <td className="p-3"><Link href={`/admin/players/${u.id}`} className="font-semibold text-court underline">{u.name}</Link><div className="text-sm text-muted">{u.email ?? "no email"} · {u.area}</div></td>
                   <td className="hidden p-3 md:table-cell">{u.phone || "—"}</td>
                   <td className="p-3">{plus.state === "active" ? (plus.until ? `Until ${fmtDate(plus.until)}` : "Active, no end date") : plus.state === "ended" ? <span className="text-muted">Ended {fmtDate(plus.until!)}</span> : <span className="text-muted">Never</span>}</td>
-                  <td className="num p-3 text-right">{rs(paid)}</td>
+                  <td className="p-3 text-right"><span className="num">{rs(paid)}</span>{waiting > 0 && <div className="text-sm font-semibold text-sand">+ {rs(waiting)} waiting for check</div>}</td>
                 </tr>
               ))}
             </tbody>

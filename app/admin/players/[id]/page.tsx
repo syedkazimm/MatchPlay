@@ -29,7 +29,9 @@ export default async function AdminPlayer({ params }: { params: Promise<{ id: st
   });
   const subs = payments.filter((p) => !p.gameId);
   const games = payments.filter((p) => p.gameId);
-  const sum = (s: string) => payments.filter((p) => p.status === s).reduce((t, p) => t + p.amount, 0);
+  // totals count subscriptions only: game pre-payments are from before players paid at the court
+  const sum = (s: string) => subs.filter((p) => p.status === s).reduce((t, p) => t + p.amount, 0);
+  const paidCount = subs.filter((p) => p.status === "paid").length;
   const plus = plusStatus(u, now);
   const status = (s: string) => <span className={`font-semibold ${STATUS_TONE[s] ?? ""}`}>{PAYMENT_STATUS[s] ?? s}</span>;
   const decided = (d: Date | null) => (d ? fmtDate(d) : "—");
@@ -48,9 +50,8 @@ export default async function AdminPlayer({ params }: { params: Promise<{ id: st
         </div>
       </div>
       <Scoreboard items={[
-        { label: "Total paid", value: rs(sum("paid")), sub: "approved payments" },
-        { label: "Refunds", value: rs(sum("refunded") + sum("refund_due")), sub: sum("refund_due") ? `${rs(sum("refund_due"))} still owed` : "all sent" },
-        { label: "Forfeited", value: rs(sum("forfeited")), sub: "late cancellations" },
+        { label: "Total paid", value: rs(sum("paid")), sub: `${paidCount} approved Plus ${paidCount === 1 ? "payment" : "payments"}` },
+        { label: "Waiting for check", value: rs(sum("pending")), sub: sum("pending") ? "approve it under Payments" : "nothing waiting" },
         { label: "Reliability", value: `${reliabilityPct(u)}%`, sub: `${u.relAttended} of ${u.relJoined} games` },
       ]} />
 
@@ -75,9 +76,10 @@ export default async function AdminPlayer({ params }: { params: Promise<{ id: st
         )}
       </section>
 
-      <section className="card mt-8 overflow-x-auto">
-        <h2 className="p-4 pb-2 text-2xl font-bold">Game payments</h2>
-        {games.length === 0 ? <div className="p-4 pt-0"><Empty title="No game payments yet." /></div> : (
+      {games.length > 0 && (
+        <section className="card mt-8 overflow-x-auto">
+          <h2 className="p-4 pb-2 text-2xl font-bold">Old game pre-payments</h2>
+          <p className="px-4 pb-2 text-sm text-muted">From before players paid at the court. Not counted in Total paid.</p>
           <table className="w-full text-left">
             <thead><tr className="border-b-2 border-ink text-sm text-muted"><th className="p-3">Game</th><th className="p-3">Amount</th><th className="p-3">Status</th><th className="hidden p-3 sm:table-cell">Requested</th><th className="hidden p-3 sm:table-cell">Decided</th></tr></thead>
             <tbody className="divide-y divide-line">
@@ -92,8 +94,8 @@ export default async function AdminPlayer({ params }: { params: Promise<{ id: st
               ))}
             </tbody>
           </table>
-        )}
-      </section>
+        </section>
+      )}
     </>
   );
 }
