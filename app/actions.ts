@@ -11,7 +11,7 @@ import { DEMO_MODE } from "@/lib/env";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { A, DEFAULT_TIERS, PLUS_MONTH_OPEN } from "@/lib/assumptions";
 import {
-  advanceTime, createGame, reserveSpot, approvePayment, rejectPayment, leaveGame, submitScore, opponentRespond,
+  advanceTime, createGame, joinGame, approvePayment, rejectPayment, leaveGame, submitScore,
 } from "@/lib/booking";
 import { ratingFromAssessment } from "@/lib/rating";
 import { topUpSlots } from "@/lib/slots";
@@ -101,12 +101,11 @@ export async function resetDemo() {
   redirect(again ? homeFor(again.role) : "/");
 }
 
-// ---------- payments: manual transfer, verified by an admin ----------
-export async function holdSpot(gameId: number) {
+// ---------- games: players pay the venue at the court ----------
+export async function join(gameId: number) {
   const me = await requireRole("PLAYER");
-  const id = await reserveSpot(gameId, me.id, await getNow());
+  await joinGame(gameId, me.id, await getNow());
   refresh();
-  return id;
 }
 
 export async function leave(gameId: number) {
@@ -115,6 +114,8 @@ export async function leave(gameId: number) {
   refresh();
   return outcome;
 }
+
+// ---------- subscriptions: manual transfer, verified by an admin ----------
 
 /** Starts a Plus (player) or Pro (venue) request. Nothing switches on until an admin approves it. */
 async function requestSubscription(userId: number, amount: number) {
@@ -191,13 +192,6 @@ export async function postSlot(slotId: number, capacity: number, minRating: numb
 export async function submitResultAction(gameId: number, scoreA: number, scoreB: number) {
   const me = await requireRole("PLAYER");
   const state = await submitScore(gameId, me.id, scoreA, scoreB);
-  refresh();
-  return state;
-}
-
-export async function opponentAction(gameId: number, agree: boolean) {
-  const me = await requireRole("PLAYER");
-  const state = await opponentRespond(gameId, me.id, agree);
   refresh();
   return state;
 }

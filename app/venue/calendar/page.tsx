@@ -18,9 +18,11 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
   if (!court) return <p className="text-muted">No courts yet. <Link href="/venue/courts" className="font-bold text-court underline">Add a court</Link> to get a calendar.</p>;
   await topUpSlots(courts.map((c) => c.id), now);
   const slots = await db.slot.findMany({ where: { courtId: court.id, startsAt: { gte: new Date(now.getTime() - 24 * 36e5) } }, include: { games: { include: { players: true } }, bookings: true }, orderBy: { startsAt: "asc" } });
-  const dayKey = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: A.timezone });
+  // slots after midnight (until 2 AM) belong to the evening before, so a column runs 3 PM to 2 AM
+  const dayKey = (d: Date) => new Date(d.getTime() - 6 * 36e5).toLocaleDateString("en-CA", { timeZone: A.timezone });
+  const order = (h: number) => (h < 6 ? h + 24 : h);
   const days = [...new Set(slots.map((s) => dayKey(s.startsAt)))].slice(0, 7);
-  const hours = [...new Set(slots.map((s) => karachiHour(s.startsAt)))].sort((a, b) => a - b);
+  const hours = [...new Set(slots.map((s) => karachiHour(s.startsAt)))].sort((a, b) => order(a) - order(b));
   const cell = (d: string, h: number) => slots.find((s) => dayKey(s.startsAt) === d && karachiHour(s.startsAt) === h);
   const hr = (h: number) => `${h % 12 || 12} ${h >= 12 ? "PM" : "AM"}`;
   const dayLabel = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
@@ -67,7 +69,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
           </tbody>
         </table>
       </div>
-      <p className="text-base text-muted">Tap “Post slot” on a free slot to publish it as an open game at {rs(court.pricePerHour)} ÷ players. Off-peak bookings carry MatchPlay&apos;s 10% fee.</p>
+      <p className="text-base text-muted">Tap “Post slot” on a free slot to publish it as an open game at {rs(court.pricePerHour)} ÷ players. Players pay you at the court.</p>
     </div>
   );
 }

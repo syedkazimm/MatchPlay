@@ -1,6 +1,8 @@
 import { db } from "../lib/db";
 import { DEFAULT_TIERS, A } from "../lib/assumptions";
-import { createGame, reserveSpot, approvePayment, ensureSlot, isPeakHour, confirmIfFull } from "../lib/booking";
+import { createGame, joinGame, ensureSlot, isPeakHour } from "../lib/booking";
+import { FIRST_HOUR, LAST_HOUR } from "../lib/slots";
+import { AT_COURT } from "../lib/payments";
 import { tierFor, clampRating } from "../lib/rating";
 import { hashPassword } from "../lib/password";
 
@@ -127,9 +129,9 @@ async function main() {
       allCourts.push({ id: c.id, venueId: venue.id, slug });
     }
   }
-  // slot grid: next 7 days, 3 PM – 10 PM starts
+  // slot grid: next 7 days, 3 PM until 2 AM (the last slot starts at 1 AM)
   const slotRows = [];
-  for (const c of allCourts) for (let d = 0; d < 7; d++) for (let h = 15; h <= 22; h++) {
+  for (const c of allCourts) for (let d = 0; d < 7; d++) for (let h = FIRST_HOUR; h <= LAST_HOUR; h++) {
     const startsAt = at(d, h);
     slotRows.push({ courtId: c.id, startsAt, endsAt: new Date(startsAt.getTime() + 36e5), isPeak: isPeakHour(startsAt), status: "free" });
   }
@@ -156,12 +158,11 @@ async function main() {
   // ---------- Games ----------
   const pool = (slug: string, min: number, max: number, exclude: number[] = []) =>
     shuffle(rated[slug].filter((r) => r.id !== hamza.id && r.rating >= min && r.rating <= max && !exclude.includes(r.id))).map((r) => r.id);
-  const methods = ["JAZZCASH"] as const;
   async function game(venue: string, court: string, start: Date, min: number, max: number, cap: number, creator: number, joiners: number[]) {
     const courtId = V[venue].courts[court];
     await clearWalkin(courtId, start);
     const g = await createGame({ courtId, startsAt: start, creatorId: creator, minRating: min, maxRating: max, capacity: cap });
-    for (const u of joiners) await approvePayment(await reserveSpot(g.id, u, DEMO_NOW));
+    for (const u of joiners) await joinGame(g.id, u, DEMO_NOW);
     return g;
   }
   const used = new Set<number>();
@@ -186,7 +187,7 @@ async function main() {
   // Tariq's empty off-peak slot, posted & waiting for players
   await game("Court 9 Arena", "Futsal Pitch", at(2, 15), 1.5, 4.5, 10, tariq.id, []);
 
-  // MatchPlay-filled off-peak bookings at Court 9 Arena (these earn the 10% fee)
+  // MatchPlay-filled off-peak bookings at Court 9 Arena
   await game("Court 9 Arena", "Padel Court 2", at(1, 16), 2.0, 4.2, 4, tariq.id, take("padel", 4, 2.0, 4.2));
   await game("Court 9 Arena", "Padel Court 1", at(2, 15), 2.0, 4.2, 4, tariq.id, take("padel", 4, 2.0, 4.2));
   await game("Court 9 Arena", "Futsal Pitch", at(4, 16), 1.5, 4.5, 10, tariq.id, take("futsal", 10, 1.5, 4.5));
@@ -237,22 +238,12 @@ async function main() {
       // Hamza is first in the list: put his side on whichever team makes `win` true
       const first = (p.sa >= p.sb) === p.win ? "A" : "B";
       const team = idx % 2 === 0 ? first : first === "A" ? "B" : "A";
-      await db.gamePlayer.create({ data: { gameId: g.id, userId: u, team, paymentStatus: "paid", attended: true } });
-      await db.payment.create({ data: { gameId: g.id, userId: u, amount: g.pricePerPlayer, method: pick([...methods]), status: "paid", createdAt: new Date(start.getTime() - 3 * 864e5) } });
+      await db.gamePlayer.create({ data: { gameId: g.id, userId: u, team, paymentStatus: AT_COURT, attended: true } });
       idx++;
     }
     await db.booking.create({ data: { slotId: slot.id, gameId: g.id, source: "MATCHPLAY", amount: g.pricePerPlayer * cap } });
     await db.result.create({ data: { gameId: g.id, scoreAForA: p.sa, scoreBForA: p.sb, scoreAForB: p.sa, scoreBForB: p.sb, scoreA: p.sa, scoreB: p.sb, confirmed: true } });
-    if (!slot.isPeak) await db.fee.create({ data: { venueId: court.venueId, gameId: g.id, amount: Math.round(g.pricePerPlayer * cap * A.offPeakFee), type: "OFFPEAK_10", createdAt: start } });
   }
-  // a late-cancel no-show in the past: the money protected the others
-  {
-    const g = await db.game.findFirstOrThrow({ where: { status: "completed", venueId: V["Court 9 Arena"].id, sportId: sports["padel"].id } });
-    const victim = players[5];
-    await db.payment.create({ data: { gameId: g.id, userId: victim.id, amount: g.pricePerPlayer, method: "JAZZCASH", status: "forfeited", createdAt: new Date(g.startsAt.getTime() - 2 * 864e5) } });
-    for (const extra of [players[6], players[7]]) await db.payment.create({ data: { gameId: g.id, userId: extra.id, amount: g.pricePerPlayer, method: "JAZZCASH", status: "forfeited", createdAt: new Date(g.startsAt.getTime() - 2 * 864e5) } });
-  }
-
   // ---------- Subscription fees (revenue streams) ----------
   for (const p of players.filter((x) => x.plusActive)) await db.fee.create({ data: { amount: A.playerSubscription, type: "PLUS", createdAt: at(-3, 12) } });
   for (const v of vdefs.filter((x) => x.pro)) await db.fee.create({ data: { venueId: V[v.name].id, amount: A.venuePro, type: "PRO", createdAt: at(-5, 12) } });

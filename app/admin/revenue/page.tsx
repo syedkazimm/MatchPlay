@@ -9,19 +9,17 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminRevenue() {
   await requireRole("ADMIN");
-  const [players, venues, games, pays, fees, sports, signups] = await Promise.all([
+  const [players, venues, games, booked, fees, sports, signups] = await Promise.all([
     db.user.count({ where: { role: "PLAYER" } }),
     db.venue.count(),
     db.game.count({ where: { status: { not: "cancelled" } } }),
-    db.payment.findMany({ where: { gameId: { not: null }, status: { in: ["paid", "forfeited"] } } }),
+    db.booking.count({ where: { source: "MATCHPLAY" } }),
     db.fee.findMany(),
     db.sport.findMany({ where: { active: false }, orderBy: { id: "asc" } }),
     db.sportSignup.findMany(),
   ]);
-  const gmv = pays.reduce((s, p) => s + p.amount, 0);
   const by = (t: string) => fees.filter((f) => f.type === t).reduce((s, f) => s + f.amount, 0);
   const streams = [
-    { name: "10% off-peak fee", value: by("OFFPEAK_10"), color: "#1b55b8" },
     { name: "Venue Pro", value: by("PRO"), color: "#c08a00" },
     { name: "Player Plus", value: by("PLUS"), color: "#1d7047" },
   ];
@@ -34,7 +32,7 @@ export default async function AdminRevenue() {
           { label: "Players", value: players.toLocaleString() },
           { label: "Partner venues", value: venues },
           { label: "Games", value: games, sub: "excluding cancelled" },
-          { label: "Gross bookings (GMV)", value: rs(gmv), sub: "prepaid by players" },
+          { label: "Courts booked", value: booked, sub: "full games, paid at the court" },
         ]} />
       </div>
 

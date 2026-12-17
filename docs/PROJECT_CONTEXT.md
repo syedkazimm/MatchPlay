@@ -1,6 +1,6 @@
 # MatchPlay: project context
 
-Current state as of **11 December 2026** (last commit `17342d9`, pushed to `origin/main`). Read this first when picking the project up again.
+Current state as of **17 December 2026** (last pushed commit `a394583` on `origin/main`). Read this first when picking the project up again.
 
 `MatchPlay_Context.md` in this folder is the **original brief**. Where the two differ, this file describes what actually exists.
 
@@ -10,17 +10,17 @@ Current state as of **11 December 2026** (last commit `17342d9`, pushed to `orig
 
 **MatchPlay** ("Find your game") is a skill-based matchmaking and court-booking website for sport in **Karachi, Pakistan**.
 
-Players join open games that match their level, area and time, and prepay their share. When a game is full the court is booked automatically. Confirmed results update ratings, so later matches are fairer.
+Players join open games that match their level, area and time. Joining is free: **players pay the venue directly at the court** (pre-paying through MatchPlay was removed on 17 Dec). When a game is full the court is booked automatically. Confirmed results update ratings, so later matches are fairer.
 
-It started as a demo for a university entrepreneurship evaluation and is now being prepared to go live on Render. **Payments are real but manual:** transfer to a JazzCash account, WhatsApp screenshot, admin approval.
+It started as a demo for a university entrepreneurship evaluation and is now being prepared to go live on Render. **Subscription payments are real but manual** (Plus and Venue Pro only): transfer to a JazzCash account, WhatsApp screenshot, admin approval. Court money never passes through MatchPlay.
 
 ### Problems it solves
 1. Small WhatsApp networks: nobody to call when someone drops out.
 2. No trusted skill level, so games are lopsided.
-3. No-shows cost nothing because nobody pays upfront.
+3. No-shows cost nothing. MatchPlay answers this with the public reliability score (late cancels count against it), not with pre-payment.
 
 ### Revenue model
-1. 10% fee on off-peak bookings MatchPlay brings to a venue.
+1. ~~10% fee on off-peak bookings~~: **no longer collected**, because players now pay venues directly. No `OFFPEAK_10` fees are written any more. The admin revenue calculator (`components/RevenueCalculator.tsx`, `year1Revenue` in `lib/assumptions.ts`) still includes it in its projection.
 2. Venue Pro subscription: Rs 5,000/month (placeholder). Approved by the admin like any payment; once on, it **never expires** (there is no `proUntil`).
 3. MatchPlay Plus for players: Rs 700 for 30 days, or Rs 70 for 3 days (internally still called the "trial": plan id `trial`, `A.plusTrialPrice`). No auto-renewal; approved by the admin like any payment. Expiry is `User.plusUntil`; unused days carry over when buying again (`plusEndsAt` in `lib/payments.ts`). The 3-day plan can be bought again whenever Plus is not active ("Subscribe again"); while it is active, checkout sends the player back to the Plus page. A player with an unpaid request can press "Change plan" to withdraw it. **Testing phase: only the 3-day plan can be bought**; both plans are shown but the monthly one says "Coming soon" until `PLUS_MONTH_OPEN` in `lib/assumptions.ts` is `true`.
 
@@ -53,14 +53,15 @@ One responsive website. Visitors see a public landing page at `/` with Sign in a
 - **Sports are templates** (rows in `Sport`): Padel, Futsal, Badminton, Box Cricket. Admin can add more.
 - **Ratings:** per sport, 1.0 to 5.0. Elo-style on team averages, K = 0.08 (0.16 for the first 2 games). Tiers: Bronze 1.0–2.4, Silver 2.5–3.2, Gold 3.3–4.0, Platinum 4.1–5.0. New players are hidden from leaderboards until 2 confirmed games.
 - **Teams:** snake draft by rating, then swaps to shrink the average gap.
-- **Payments:** share = court price ÷ players, rounded up. The player holds a spot (payment `pending`), transfers to the account in `PAY_TO` (`lib/assumptions.ts`) and WhatsApps the screenshot with reference `MP-<id>`. Admin ▸ Payments approves (`paid`) or rejects (`rejected`, spot freed). Refunds become `refund_due` until the admin sends them by hand. Plus and Pro work the same way.
+- **Court money:** share = court price ÷ players, rounded up, shown to players as "paid at the court". Joining (`joinGame` in `lib/booking.ts`) takes the spot straight away; `GamePlayer.paymentStatus` is `at_court` (`AT_COURT` in `lib/payments.ts`). There is no game checkout page any more.
+- **Subscription payments (Plus, Pro):** the player or venue owner transfers to the account in `PAY_TO` (`lib/assumptions.ts`) and WhatsApps the screenshot with reference `MP-<id>`. Admin ▸ Payments approves (`paid`) or rejects (`rejected`). Old game payments, refunds owed and forfeits from before 17 Dec can still be handled there.
 - **Joining closes** 3 hours before start for games that are still open.
-- **Unfilled games** are cancelled 3 hours before start by `sweepUnfilled`, which runs whenever any player page or Admin ▸ Payments is loaded (no cron). Everyone in them becomes `refund_due`. Full games with unchecked payments wait until start time.
-- **Cancellation:** 12 hours or more before start is a full refund; later than that the share is forfeited to the venue.
-- **Auto-booking:** the last paid spot flips the game to Confirmed and books the slot. Safe against two people paying for the last spot at once.
-- **Peak** is 6 PM onwards. The 10% fee applies only off-peak.
-- **Slots:** hourly, 3 PM to 11 PM, created 7 days ahead and topped up when the venue calendar or player create page is opened.
-- **Results:** open 1 hour after start. Matching scores update ratings; different scores mark the game disputed.
+- **Unfilled games** are cancelled 3 hours before start by `sweepUnfilled`, which runs whenever any player page or Admin ▸ Payments is loaded (no cron). The slot is freed. Full games left open from the old pay-first flow are booked by the same sweep.
+- **Cancellation:** no money is involved. 12 hours or more before start, the join is not counted. Later than that, the join still counts, so the player's reliability score drops.
+- **Auto-booking:** the last spot taken flips the game to Confirmed, balances teams and books the slot (Booking amount = the court price, paid at the court). Safe against two people taking the last spot at once.
+- **Peak** is 6 PM until closing at 2 AM (`isPeakHour`); 3 PM to 6 PM is off-peak.
+- **Slots:** hourly, 3 PM until 2 AM (last slot starts at 1 AM; `FIRST_HOUR`/`LAST_HOUR` in `lib/slots.ts`), created 7 days ahead and topped up when the venue calendar or player create page is opened.
+- **Results:** open 1 hour after start. Each side enters the score; matching scores update ratings, different scores mark the game disputed. The demo "They agree / They disagree" buttons were removed (17 Dec), so the other team really has to enter its score.
 - **Reliability:** games attended ÷ games joined.
 
 ---
@@ -79,7 +80,7 @@ One responsive website. Visitors see a public landing page at `/` with Sign in a
 | `app/actions.ts` | All server actions |
 | `app/(player)`, `app/venue`, `app/admin` | Pages per role |
 | `app/api/health` | Health check (also checks the database) |
-| `app/api/cron/sweep` | Cancels and refunds unfilled games; **not scheduled**, needs `CRON_SECRET`; left over from the removed cron job |
+| `app/api/cron/sweep` | Cancels unfilled games; **not scheduled**, needs `CRON_SECRET`; left over from the removed cron job |
 | `components/TransferDetails.tsx` | The "send Rs X by JazzCash, WhatsApp the screenshot" box used by every checkout |
 | `prisma/migrations` | `init`, `venue_approval` (`Venue.approved`), `plus_expiry` (`User.plusUntil`), `payment_history` (`Payment.decidedAt`, `Payment.coversUntil`), `date_edits` (`DateEdit` log) |
 | `components/` | Shared UI |
@@ -126,7 +127,7 @@ Free plan limits: the database expires after 30 days; the web service sleeps whe
 ## 7. Done
 
 - [x] All player, venue and admin screens from the original brief
-- [x] Rating, team balancing, prepayment, forfeit and auto-booking logic
+- [x] Rating, team balancing, cancellation and auto-booking logic
 - [x] Redesign to three roles on one website (phone-frame view and user switcher removed)
 - [x] Real sign-in and player sign-up
 - [x] SQLite to PostgreSQL, with migrations
@@ -141,7 +142,8 @@ Free plan limits: the database expires after 30 days; the web service sleeps whe
 - [x] 3-day Plus plan can be bought again after Plus ends; venue owners added to the hidden date editor (16 Dec)
 - [x] More Karachi areas in sign-up and filters (12, including Gulistan-e-Johar) (12 Dec)
 - [x] Players see when Plus ends (Home banner 3 days before and 14 days after, Home card, Profile, Plus page with their Plus payments); Admin ▸ Players lists every player with Plus status and opens each player's subscription and payment history (12 Dec)
-- [x] 17 unit tests passing and type check clean (re-run 11 December)
+- [x] Players pay at the court: pre-paying for games removed, joining is instant, venue dashboard and admin revenue no longer show prepaid money or the 10% fee; demo agree/disagree buttons removed; court slots run until 2 AM (17 Dec)
+- [x] 15 unit tests passing, type check and lint clean (re-run 17 December)
 
 Tested locally in the browser, not on Render.
 
@@ -149,14 +151,10 @@ Tested locally in the browser, not on Render.
 
 ## 8. Not done / known problems
 
-**Fix before real users**
-- **A player can confirm their own result.** The "They agree / They disagree" buttons were a demo stand-in for the other team and still work with `DEMO_MODE=false`. One player can enter a score, press "They agree" and change everyone's ratings.
-
 **Needed before taking real money**
-- No payment gateway: every payment and refund is checked or sent by hand.
-- A held spot with no payment stays held until the admin rejects it.
+- No payment gateway: every subscription payment is checked by hand.
 - Admin is not notified of new payments; check Admin ▸ Payments often.
-- Forfeited shares and venue payouts are not tracked as money to send to venues.
+- Nothing stops a player who never pays at the court except the reliability score; MatchPlay has no record of whether the venue was paid.
 - Venue Pro never expires once approved (Plus does).
 - `PAY_TO` in `lib/assumptions.ts` is a personal JazzCash number; check it is the right account before launch.
 
@@ -168,5 +166,5 @@ Tested locally in the browser, not on Render.
 
 **Leftovers in code**
 - `app/api/cron/sweep/route.ts` comment still says a Render cron job calls it every 15 minutes.
-- `isCardValidPin` in `lib/payments.ts` is unused (from the old mock PIN checkout).
+- `Fee` type `OFFPEAK_10`, `A.offPeakFee` and the revenue calculator's off-peak line are left from the 10% fee model.
 - Admin ▸ Payments still labels non-JazzCash payments "Easypaisa" (only matters for old rows).

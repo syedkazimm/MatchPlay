@@ -23,9 +23,9 @@ The repo includes a Blueprint (`render.yaml`): one web service and one PostgreSQ
 
 ## Things to know before going live
 - **Free database plans expire after 30 days.** Use a paid Postgres plan for a real launch.
-- **No cron job.** Unfilled games are cancelled when a player or the admin next opens the site; refunds then appear under Admin ▸ Payments.
+- **No cron job.** Unfilled games are cancelled when a player or the admin next opens the site.
 - **Venue approval.** Venues that sign up stay hidden from players until you approve them in Admin ▸ Venues.
 - **Free web services sleep** after inactivity and take about a minute to wake. Use a paid plan for launch day.
 - **Loading demo data on Render** (for a presentation): set `DEMO_MODE=true` on the service, open **Shell**, run `npm run seed`. This wipes every table. Never do this on a database holding real players.
-- **Payments are manual.** Players transfer to the account in `lib/assumptions.ts` (`PAY_TO`) and WhatsApp a screenshot. Approve each one under Admin ▸ Payments, only after the money shows in the account, and send refunds by hand.
+- **Players pay for courts at the venue.** Only Plus and Venue Pro are paid to MatchPlay: by transfer to the account in `lib/assumptions.ts` (`PAY_TO`) with a WhatsApp screenshot. Approve each one under Admin ▸ Payments, only after the money shows in the account.
 - **Not built yet:** password reset, email verification, rate limiting on sign-in and sign-up, backups beyond Render's own.

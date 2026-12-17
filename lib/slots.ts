@@ -2,8 +2,8 @@ import { db } from "./db";
 import { isPeakHour } from "./booking";
 
 const DAY = 864e5;
-const FIRST_HOUR = 15; // 3 PM start
-const LAST_HOUR = 22; // 10 PM start
+export const FIRST_HOUR = 15; // 3 PM start
+export const LAST_HOUR = 25; // 1 AM start the next morning, so the last slot ends at 2 AM
 const DAYS_AHEAD = 7;
 
 /** Midnight (Asia/Karachi, UTC+5) of the day containing `now`, as a Date. */
@@ -11,7 +11,7 @@ function karachiMidnight(now: Date) {
   return new Date(Math.floor((now.getTime() + 5 * 36e5) / DAY) * DAY - 5 * 36e5);
 }
 
-/** Makes sure the court has bookable hourly slots (starting 3 PM to 10 PM, Karachi) for the next 7 days. Safe to repeat. */
+/** Makes sure the court has bookable hourly slots (3 PM until 2 AM, Karachi) for the next 7 days. Safe to repeat. */
 export async function topUpSlots(courtIds: number[], now: Date) {
   if (!courtIds.length) return;
   const today = karachiMidnight(now);

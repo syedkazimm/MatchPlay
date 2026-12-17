@@ -16,7 +16,7 @@ export default function AuthScreen({ children }: { children: React.ReactNode }) 
       <div className="mx-auto my-auto grid w-full max-w-6xl items-center gap-10 px-4 pb-6 lg:grid-cols-[1.2fr_1fr]">
         <div className="hidden lg:block">
           <h1 className="text-6xl font-bold xl:text-7xl">Find your game</h1>
-          <p className="mt-4 max-w-xl text-xl">Fair, full games in any sport across Karachi. The court books itself when the last player pays, and no-shows lose their share.</p>
+          <p className="mt-4 max-w-xl text-xl">Fair, full games in any sport across Karachi. The court books itself when the last spot is taken, and you pay at the court.</p>
           <figure className="mt-8 hidden max-w-md [@media(min-height:720px)]:block">
             <figcaption className="mb-2 font-semibold">How a game gets organised today</figcaption>
             <ul className="space-y-2 border-l-2 border-white/50 pl-4">

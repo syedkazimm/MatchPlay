@@ -7,7 +7,7 @@ import { A } from "@/lib/assumptions";
 import { rs } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
-const PERKS = ["Top placement in the game feed", "Auto-post empty off-peak slots", "Booking & payout analytics", "No-show forfeit reports", "Priority support"];
+const PERKS = ["Top placement in the game feed", "Auto-post empty off-peak slots", "Booking analytics", "No-show reports", "Priority support"];
 
 export default async function Pro() {
   const me = await requireRole("VENUE");

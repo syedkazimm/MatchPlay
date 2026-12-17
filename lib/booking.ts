@@ -1,11 +1,12 @@
 import { db } from "./db";
 import { A } from "./assumptions";
 import { balanceTeams } from "./balance";
-import { cancellationOutcome, offPeakFee, plusEndsAt, sharePrice } from "./payments";
+import { AT_COURT, isLateCancel, plusEndsAt, sharePrice } from "./payments";
 import { updateRatings } from "./rating";
 import { karachiHour } from "./format";
 
-export const isPeakHour = (d: Date) => karachiHour(d) >= 18;
+/** Peak runs from 6 PM until the courts close at 2 AM. */
+export const isPeakHour = (d: Date) => { const h = karachiHour(d); return h >= 18 || h < 2; };
 
 export async function ensureSlot(courtId: number, startsAt: Date) {
   const found = await db.slot.findFirst({ where: { courtId, startsAt } });
@@ -46,44 +47,42 @@ export async function createGame(o: {
 }
 
 /**
- * Hold a spot while the player transfers their share by hand. It stays "pending" until an admin
- * has seen the proof (see approvePayment). Returns the payment id, used as the reference.
+ * Join a game. Players pay the venue directly at the court, so the spot is theirs straight away.
+ * When the last spot is taken the court books itself (see confirmIfFull).
  */
-export async function reserveSpot(gameId: number, userId: number, now: Date) {
+export async function joinGame(gameId: number, userId: number, now: Date) {
   // Serializable so two people taking the last spot at once cannot both get it.
   for (let attempt = 0; ; attempt++) {
     try {
-      return await db.$transaction(
+      await db.$transaction(
         async (tx) => {
           const game = await tx.game.findUniqueOrThrow({ where: { id: gameId }, include: { players: true } });
           if (game.status !== "open" && game.status !== "confirmed") throw new Error("This game is no longer open");
           if (game.status === "open" && game.startsAt.getTime() < now.getTime() + A.fillCutoffHours * 36e5) throw new Error("Joining has closed for this game");
           if (game.players.some((p) => p.userId === userId)) throw new Error("You already joined this game");
           if (game.players.length >= game.capacity) throw new Error("This game is full");
-          const payment = await tx.payment.create({ data: { gameId, userId, amount: game.pricePerPlayer, method: "JAZZCASH", status: "pending" } });
-          await tx.gamePlayer.create({ data: { gameId, userId, paymentStatus: "pending" } });
+          await tx.gamePlayer.create({ data: { gameId, userId, paymentStatus: AT_COURT } });
           await tx.user.update({ where: { id: userId }, data: { relJoined: { increment: 1 } } });
-          return payment.id;
         },
         { isolationLevel: "Serializable" },
       );
+      break;
     } catch (e) {
       const code = (e as { code?: string }).code;
       if ((code === "P2034" || code === "P2002") && attempt < 3) continue; // write conflict: retry, the re-check reports "full"
       throw e;
     }
   }
+  return confirmIfFull(gameId);
 }
 
-/** Admin saw the money arrive. Games: seat is paid (and may auto-book). Subscriptions: switch them on. */
+/** Admin saw the money arrive: switch the subscription on. (Game payments are only left over from before players paid at the court.) */
 export async function approvePayment(paymentId: number, now = new Date()) {
   const claimed = await db.payment.updateMany({ where: { id: paymentId, status: "pending" }, data: { status: "paid", decidedAt: new Date() } });
   if (claimed.count !== 1) return; // already handled
   const p = await db.payment.findUniqueOrThrow({ where: { id: paymentId }, include: { user: true } });
-  if (p.gameId) {
-    await db.gamePlayer.updateMany({ where: { gameId: p.gameId, userId: p.userId }, data: { paymentStatus: "paid" } });
-    await confirmIfFull(p.gameId);
-  } else if (p.user.role === "VENUE") {
+  if (p.gameId) return;
+  if (p.user.role === "VENUE") {
     for (const v of await db.venue.findMany({ where: { ownerId: p.userId, proActive: false } })) {
       await db.venue.update({ where: { id: v.id }, data: { proActive: true } });
       await db.fee.create({ data: { venueId: v.id, amount: p.amount, type: "PRO" } });
@@ -96,13 +95,9 @@ export async function approvePayment(paymentId: number, now = new Date()) {
   }
 }
 
-/** No money arrived: close the payment and free the spot. Works for pending payments and refunds owed. */
+/** No money arrived: close the payment. Works for pending payments and refunds owed. */
 export async function rejectPayment(paymentId: number) {
-  const p = await db.payment.findUniqueOrThrow({ where: { id: paymentId } });
-  const claimed = await db.payment.updateMany({ where: { id: paymentId, status: { in: ["pending", "refund_due"] } }, data: { status: "rejected", decidedAt: new Date() } });
-  if (claimed.count !== 1 || p.status !== "pending" || !p.gameId) return;
-  const removed = await db.gamePlayer.deleteMany({ where: { gameId: p.gameId, userId: p.userId, paymentStatus: "pending" } });
-  if (removed.count) await db.user.update({ where: { id: p.userId }, data: { relJoined: { decrement: 1 } } });
+  await db.payment.updateMany({ where: { id: paymentId, status: { in: ["pending", "refund_due"] } }, data: { status: "rejected", decidedAt: new Date() } });
 }
 
 export async function confirmIfFull(gameId: number) {
@@ -110,7 +105,7 @@ export async function confirmIfFull(gameId: number) {
     where: { id: gameId },
     include: { players: true, slot: true, sport: true },
   });
-  const paid = game.players.filter((p) => p.paymentStatus === "paid");
+  const paid = game.players;
   if (paid.length < game.capacity) return game;
   // fair teams for any team game (2v2, 5v5…)
   const ps = await db.playerSport.findMany({ where: { sportId: game.sportId, userId: { in: paid.map((p) => p.userId) } } });
@@ -121,55 +116,47 @@ export async function confirmIfFull(gameId: number) {
   // only one caller may flip open -> confirmed, so the booking and fee are created exactly once
   const flipped = game.status === "open" ? await db.game.updateMany({ where: { id: gameId, status: "open" }, data: { status: "confirmed" } }) : { count: 0 };
   if (flipped.count === 1) {
-    // auto-book: slot booked, booking record, MatchPlay fee on off-peak
+    // auto-book: the slot is booked; the amount is the court price the players pay the venue at the court
     await db.slot.update({ where: { id: game.slotId }, data: { status: "booked" } });
-    const total = game.pricePerPlayer * game.capacity;
-    await db.booking.create({ data: { slotId: game.slotId, gameId, source: "MATCHPLAY", amount: total } });
-    const fee = offPeakFee(total, game.slot.isPeak);
-    if (fee > 0) await db.fee.create({ data: { venueId: game.venueId, gameId, amount: fee, type: "OFFPEAK_10" } });
+    await db.booking.create({ data: { slotId: game.slotId, gameId, source: "MATCHPLAY", amount: game.pricePerPlayer * game.capacity } });
   }
   return db.game.findUniqueOrThrow({ where: { id: gameId }, include: { players: true, slot: true, sport: true } });
 }
 
 /**
- * Leave a game. Early = refund owed (sent by hand) & spot reopens. Late = share forfeited to the venue.
- * A share that was never verified cannot be forfeited: the admin checks it and refunds if it arrived.
+ * Leave a game. No money is involved (players pay at the court). Early: the spot reopens and the join
+ * is not counted. Late (inside the cutoff): the join still counts, so reliability drops.
  */
-export async function leaveGame(gameId: number, userId: number, now: Date) {
+export async function leaveGame(gameId: number, userId: number, now: Date): Promise<"early" | "late"> {
   const game = await db.game.findUniqueOrThrow({ where: { id: gameId } });
   const gp = await db.gamePlayer.findUnique({ where: { gameId_userId: { gameId, userId } } });
   if (!gp) throw new Error("You are not in this game");
-  const outcome = gp.paymentStatus === "pending" ? "refunded" : cancellationOutcome(game.startsAt, now);
-  await db.payment.updateMany({ where: { gameId, userId, status: { in: ["paid", "pending"] } }, data: { status: outcome === "refunded" ? "refund_due" : "forfeited" } });
+  const outcome = isLateCancel(game.startsAt, now) ? "late" : "early";
   await db.gamePlayer.delete({ where: { id: gp.id } });
   // reopen: clear teams until the game fills again
   await db.gamePlayer.updateMany({ where: { gameId }, data: { team: null } });
-  if (outcome === "refunded") {
-    await db.user.update({ where: { id: userId }, data: { relJoined: { decrement: 1 } } });
-  }
+  if (outcome === "early") await db.user.update({ where: { id: userId }, data: { relJoined: { decrement: 1 } } });
   return outcome;
 }
 
-/** Cancel an unfilled game: everyone is owed a refund, release the slot. */
+/** Cancel an unfilled game and release the slot. */
 export async function cancelGame(gameId: number) {
   // only one caller gets to cancel, so counts are adjusted once
   const claimed = await db.game.updateMany({ where: { id: gameId, status: "open" }, data: { status: "cancelled" } });
   if (claimed.count !== 1) return;
   const game = await db.game.findUniqueOrThrow({ where: { id: gameId }, include: { players: true } });
-  await db.payment.updateMany({ where: { gameId, status: { in: ["paid", "pending"] } }, data: { status: "refund_due" } });
   for (const p of game.players) await db.user.update({ where: { id: p.userId }, data: { relJoined: { decrement: 1 } } });
   await db.gamePlayer.deleteMany({ where: { gameId } });
   await db.slot.update({ where: { id: game.slotId }, data: { status: "free" } });
 }
 
-/**
- * Cancel games that are still not full inside the fill cutoff. A game whose spots are all taken but
- * not yet verified is left alone until its start time. Safe to run repeatedly.
- */
+/** Cancel games that are still not full inside the fill cutoff. Safe to run repeatedly. */
 export async function sweepUnfilled(now: Date) {
   const open = await db.game.findMany({ where: { status: "open", startsAt: { lt: new Date(now.getTime() + A.fillCutoffHours * 36e5) } }, include: { players: true } });
-  const stale = open.filter((g) => g.players.length < g.capacity || g.startsAt.getTime() <= now.getTime());
+  const stale = open.filter((g) => g.players.length < g.capacity);
   for (const g of stale) await cancelGame(g.id);
+  // full games left open from the old pay-first flow: book them now
+  for (const g of open.filter((x) => x.players.length >= x.capacity)) await confirmIfFull(g.id);
   return stale.length;
 }
 
@@ -190,19 +177,6 @@ export async function submitScore(gameId: number, userId: number, myScore: numbe
   const [scoreA, scoreB] = side === "A" ? [myScore, oppScore] : [oppScore, myScore];
   const data = side === "A" ? { scoreAForA: scoreA, scoreBForA: scoreB } : { scoreAForB: scoreA, scoreBForB: scoreB };
   await db.result.upsert({ where: { gameId }, create: { gameId, ...data }, update: data });
-  return resolveResult(gameId);
-}
-
-/** Demo helper: the other side responds (agree with the same score, or enter a different one). */
-export async function opponentRespond(gameId: number, userId: number, agree: boolean) {
-  const gp = await db.gamePlayer.findUniqueOrThrow({ where: { gameId_userId: { gameId, userId } } });
-  const r = await db.result.findUniqueOrThrow({ where: { gameId } });
-  const mySide = gp.team ?? "A";
-  const [a, b] = mySide === "A" ? [r.scoreAForA!, r.scoreBForA!] : [r.scoreAForB!, r.scoreBForB!];
-  const other = mySide === "A" ? "B" : "A";
-  const [oa, ob] = agree ? [a, b] : [b, a];
-  const data = other === "A" ? { scoreAForA: oa, scoreBForA: ob } : { scoreAForB: oa, scoreBForB: ob };
-  await db.result.update({ where: { gameId }, data });
   return resolveResult(gameId);
 }
 

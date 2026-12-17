@@ -11,8 +11,8 @@ export const dynamic = "force-dynamic";
 
 const STEPS = [
   ["Get your level", "Answer a few questions for each sport you play. Confirmed results then move your rating up or down."],
-  ["Join and prepay your share", "Pick an open game that fits your level, area and time. The court price is split between the players."],
-  ["Play", "When every spot is paid and checked, the court books itself and teams are balanced by rating."],
+  ["Join a game", "Pick an open game that fits your level, area and time. The court price is split between the players, and you pay the venue at the court."],
+  ["Play", "When every spot is taken, the court books itself and teams are balanced by rating."],
 ];
 
 /** Public front page. Signed-in visitors go straight to their own interface. */
@@ -32,7 +32,7 @@ export default async function Landing() {
         <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 pt-8 lg:grid-cols-[1.3fr_1fr] lg:pt-14">
           <div>
             <h1 className="text-5xl font-bold sm:text-7xl">Find your game</h1>
-            <p className="mt-4 max-w-xl text-xl">Padel, futsal, badminton and box cricket in Karachi, with players at your level and a court that books itself once everyone&apos;s payment is in.</p>
+            <p className="mt-4 max-w-xl text-xl">Padel, futsal, badminton and box cricket in Karachi, with players at your level and a court that books itself once every spot is taken.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/signup" className="btn bg-ball text-ink">Create your account</Link>
               <Link href="/login" className="btn border-white text-white">I already have one</Link>
@@ -63,7 +63,7 @@ export default async function Landing() {
               </li>
             ))}
           </ol>
-          <p className="mt-8 max-w-2xl">Cancel at least {A.lateCancelCutoffHours} hours before the game for a full refund. Later than that and your share goes to the venue, so people who turn up are not left paying for people who don&apos;t.</p>
+          <p className="mt-8 max-w-2xl">Cancel at least {A.lateCancelCutoffHours} hours before the game if you can&apos;t make it. Later than that lowers your reliability score, which other players can see.</p>
         </section>
 
         <section className="flex flex-wrap items-center justify-between gap-6 border-t border-line py-12">
@@ -76,7 +76,7 @@ export default async function Landing() {
       </main>
 
       <footer className="border-t border-line">
-        <p className="mx-auto max-w-6xl px-4 py-6 text-sm text-muted">MatchPlay, Karachi. Pay by JazzCash transfer; your spot is confirmed once we have checked your screenshot.</p>
+        <p className="mx-auto max-w-6xl px-4 py-6 text-sm text-muted">MatchPlay, Karachi. Pay for the court at the venue. MatchPlay Plus is paid by JazzCash transfer.</p>
       </footer>
     </>
   );

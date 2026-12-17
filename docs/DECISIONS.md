@@ -4,14 +4,15 @@ Ambiguities in the brief, resolved with the simplest option that supports the de
 
 - **Demo clock.** The app uses a virtual "now" (seed day, 2:00 PM Karachi) plus an offset advanced by *Simulate time*. It does not follow the wall clock, so the demo is the same whenever it is run. Seeded games are relative to that day.
 - **Prisma 6** (not 7). The database is PostgreSQL (originally SQLite). Enum-like fields and `tierBands` stay plain strings.
-- **Payments are manual transfers** (replaced the original mock checkout, December 2026). Joining holds a spot with a `pending` payment; the player sends the share by JazzCash and WhatsApps the screenshot; the admin marks it `paid` or `rejected` (spot freed). Refunds are `refund_due` until sent by hand, then `refunded`.
-- **Late cancel after a game is confirmed.** The share is forfeited to the venue, the spot reopens, teams are cleared and rebalanced when the spot is refilled. The court stays booked because the forfeited share covers it.
-- **Unfilled games** are cancelled and fully refunded `fillCutoffHours` (3h) before start, evaluated whenever a player page or Admin ▸ Payments loads (and when demo time is advanced).
-- **Result entry** opens 1 hour after the start time. Each side enters the score from its own perspective. Matching scores confirm and update ratings; different scores mark the game `disputed` with ratings on hold. "They agree / disagree" buttons stand in for the other side in the demo.
+- **Players pay the venue at the court** (17 December 2026; replaced pre-paying shares by manual JazzCash transfer). Joining takes the spot immediately, the full game books the court, and MatchPlay never holds court money. As a result the 10% off-peak fee is no longer recorded. Plus and Venue Pro are still paid by manual transfer and approved by the admin.
+- **Late cancel** (inside 12 hours): the spot reopens and teams are cleared until it refills; the court stays booked. The join still counts in reliability, so the score drops. No money changes hands.
+- **Unfilled games** are cancelled and the slot freed `fillCutoffHours` (3h) before start, evaluated whenever a player page or Admin ▸ Payments loads (and when demo time is advanced).
+- **Result entry** opens 1 hour after the start time. Each side enters the score from its own perspective. Matching scores confirm and update ratings; different scores mark the game `disputed` with ratings on hold. The demo "They agree / disagree" buttons were removed on 17 Dec: someone from the other team signs in and enters the score.
 - **Rating maths.** Elo on team averages, expected score `1/(1+10^((b-a)/1.6))`, K = 0.08 (0.16 while provisional: fewer than 2 games). Clamped to 1.0–5.0.
 - **Provisional players** are hidden from leaderboards until 2 confirmed games.
 - **Reliability** is `relAttended / relJoined` stored on the user (seeded history plus live updates), rather than reconstructing it from 25+ fake past games.
-- **Fee records.** MatchPlay's 10% is recorded when a game auto-books on an off-peak slot (`peak = 6 PM or later`). Plus and Pro purchases write `PLUS` / `PRO` fee rows, so the admin dashboard is live.
+- **Fee records.** Plus and Pro purchases write `PLUS` / `PRO` fee rows, so the admin dashboard is live. (Off-peak `OFFPEAK_10` rows were written until 17 Dec.)
+- **Opening hours.** Slots run 3 PM until 2 AM. Peak is 6 PM to 2 AM. The venue calendar shows the midnight and 1 AM slots under the evening they belong to.
 - **Venue "Pays for itself after ~2 filled off-peak hours"** = Pro price ÷ an assumed Rs 2,500 margin per filled off-peak hour (placeholder in `lib/assumptions.ts`).
 - **Fonts.** System font stack, so the app works fully offline (no Google Fonts).
 - **Icons** are inline SVG; no icon library was added. Dependencies are exactly the brief's stack (Next, Tailwind, Prisma, Recharts, Vitest) plus `tsx` to run the seed script.

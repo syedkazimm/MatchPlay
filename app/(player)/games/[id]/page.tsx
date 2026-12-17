@@ -6,11 +6,10 @@ import { getNow } from "@/lib/demo";
 import { gameViews, parseBands } from "@/lib/queries";
 import { Status, TierBadge, PageHeader } from "@/components/ui";
 import Court from "@/components/Court";
-import TransferDetails from "@/components/TransferDetails";
-import { LeaveButton, ScoreForm } from "@/components/GameActions";
+import { JoinButton, LeaveButton, ScoreForm } from "@/components/GameActions";
 import { rs, fmtWhen } from "@/lib/format";
 import { avg } from "@/lib/rating";
-import { hoursUntil, cancellationOutcome } from "@/lib/payments";
+import { hoursUntil, isLateCancel } from "@/lib/payments";
 import { canSubmitResult } from "@/lib/booking";
 
 export const dynamic = "force-dynamic";
@@ -28,11 +27,10 @@ export default async function GameDetail({ params }: { params: Promise<{ id: str
   const hasTeams = full && g.players.every((p) => p.team);
   const mePlayer = g.players.find((p) => p.userId === me.id);
   const hrs = hoursUntil(g.startsAt, now);
-  const late = cancellationOutcome(g.startsAt, now) === "forfeited";
+  const late = isLateCancel(g.startsAt, now);
   const over = canSubmitResult(g.startsAt, now);
   const past = g.startsAt.getTime() < now.getTime();
   const rh = g.status === "completed" ? await db.ratingHistory.findFirst({ where: { gameId: g.id, userId: me.id } }) : null;
-  const myPay = await db.payment.findFirst({ where: { gameId: g.id, userId: me.id }, orderBy: { id: "desc" } });
   const r = g.result;
   const mySide = mePlayer?.team ?? "A";
   // scores shown from the player's side: [you, opponents]
@@ -54,13 +52,6 @@ export default async function GameDetail({ params }: { params: Promise<{ id: str
           right={<Status s={g.status} />}
         />
       </div>
-
-      {mePlayer?.paymentStatus === "pending" && myPay && !past && (
-        <div className="card mb-6 max-w-xl p-4">
-          <p className="mb-4 font-bold">Your spot is held. We have not confirmed your payment yet.</p>
-          <TransferDetails amount={myPay.amount} reference={myPay.id} what={`${g.sport.name} at ${g.venue.name}, ${fmtWhen(g.startsAt, now)}`} />
-        </div>
-      )}
 
       <div className="grid items-start gap-8 lg:grid-cols-[1fr_22rem]">
         <section>
@@ -100,27 +91,25 @@ export default async function GameDetail({ params }: { params: Promise<{ id: str
 
         <aside className="space-y-3">
           <div className="card p-4">
-            <div className="text-sm text-muted">Your share</div>
+            <div className="text-sm text-muted">Your share, paid at the court</div>
             <div className="num text-5xl">{rs(g.pricePerPlayer)}</div>
-            <div className="text-sm text-muted">Court {rs(courtTotal)} split between {g.capacity} players</div>
+            <div className="text-sm text-muted">Court {rs(courtTotal)} split between {g.capacity} players. Pay the venue when you arrive.</div>
           </div>
           {canJoin && (
             <>
               {g.status === "confirmed" && <p className="rounded-md bg-sand-tint p-3 text-sm font-semibold text-sand">A player dropped out. The court is already booked; we just need a replacement.</p>}
-              <Link href={`/games/${g.id}/pay`} className="btn btn-primary w-full">Join and pay {rs(g.pricePerPlayer)}</Link>
-              <p className="text-sm text-muted"><b className="text-ink">Your money is protected.</b> The court is booked once every payment has been checked. If the game does not fill, we send your money back.</p>
+              <JoinButton gameId={g.id} />
+              <p className="text-sm text-muted">Nothing to pay now. The court books itself when every spot is taken, and you pay the venue at the court.</p>
             </>
           )}
 
           {mePlayer && !past && (
             <>
-              {mePlayer.paymentStatus !== "pending" && (
-                <div className="rounded-lg bg-turf-tint p-4">
-                  <div className="font-bold text-turf">You&apos;re in. {rs(g.pricePerPlayer)} paid.</div>
-                  <div>{g.status === "confirmed" ? "The court is booked. See you there." : left > 0 ? `Waiting for ${left} more. The court books itself when every spot is paid.` : "All spots are taken. The court books once the remaining payments are checked."}</div>
-                </div>
-              )}
-              <LeaveButton gameId={g.id} late={late && mePlayer.paymentStatus !== "pending"} amount={g.pricePerPlayer} hours={hrs} unverified={mePlayer.paymentStatus === "pending"} />
+              <div className="rounded-lg bg-turf-tint p-4">
+                <div className="font-bold text-turf">You&apos;re in. Bring {rs(g.pricePerPlayer)} to pay at the court.</div>
+                <div>{g.status === "confirmed" ? "The court is booked. See you there." : `Waiting for ${left} more. The court books itself when every spot is taken.`}</div>
+              </div>
+              <LeaveButton gameId={g.id} late={late} hours={hrs} />
             </>
           )}
 
@@ -144,11 +133,7 @@ export default async function GameDetail({ params }: { params: Promise<{ id: str
             </div>
           )}
 
-          {g.status === "cancelled" && <p className="rounded-lg bg-clay-tint p-4"><b className="text-clay">Game cancelled.</b> It did not fill in time, so the slot was released and anyone who paid gets their money back.</p>}
-          {!mePlayer && myPay?.status === "forfeited" && <p className="rounded-lg bg-clay-tint p-4">You cancelled late. <b>{rs(myPay.amount)}</b> was forfeited to the venue.</p>}
-          {!mePlayer && myPay?.status === "refund_due" && <p className="card p-4">Your refund of <b>{rs(myPay.amount)}</b> (MP-{myPay.id}) is waiting to be sent.</p>}
-          {!mePlayer && myPay?.status === "rejected" && <p className="rounded-lg bg-clay-tint p-4">We did not find a payment for MP-{myPay.id}, so the spot was released. If you did send money, WhatsApp the screenshot to us.</p>}
-          {!mePlayer && myPay?.status === "refunded" && <p className="card p-4 text-muted">Your {rs(myPay.amount)} was refunded.</p>}
+          {g.status === "cancelled" && <p className="rounded-lg bg-clay-tint p-4"><b className="text-clay">Game cancelled.</b> It did not fill in time, so the slot was released.</p>}
         </aside>
       </div>
     </>

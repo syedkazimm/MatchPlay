@@ -22,14 +22,9 @@ export default async function VenueDashboard() {
   });
   const mp = bookings.filter((b) => b.source === "MATCHPLAY");
   const walk = bookings.filter((b) => b.source === "WALKIN");
-  const pays = await db.payment.findMany({ where: { game: { venueId: { in: vids } } } });
-  const prepaid = pays.filter((p) => p.status === "paid" || p.status === "forfeited").reduce((s, p) => s + p.amount, 0);
-  const prevented = pays.filter((p) => p.status === "forfeited").reduce((s, p) => s + p.amount, 0);
-  const preventedN = pays.filter((p) => p.status === "forfeited").length;
-  const fees = await db.fee.findMany({ where: { venueId: { in: vids }, type: "OFFPEAK_10" } });
-  const feeTotal = fees.reduce((s, f) => s + f.amount, 0);
   const openGames = await db.game.findMany({ where: { venueId: { in: vids }, status: "open", startsAt: { gte: now } }, include: { sport: true, court: true, players: true }, orderBy: { startsAt: "asc" } });
   const upcoming = bookings.slice(0, 10);
+  const mpPlayers = await db.gamePlayer.count({ where: { game: { venueId: { in: vids }, status: "confirmed", startsAt: { gte: now } } } });
   const mpPct = bookings.length ? Math.round((mp.length / bookings.length) * 100) : 0;
   const breakeven = Math.ceil(A.venuePro / A.offPeakHourMargin);
 
@@ -37,10 +32,9 @@ export default async function VenueDashboard() {
     <>
       <PageHeader title={venue?.name ?? "Your venue"} sub={<>{venue?.address} · {venue?.proActive ? <b className="text-ink">Venue Pro</b> : "Free plan"}</>} right={<Link href="/venue/calendar" className="btn btn-primary">Post an empty slot</Link>} />
       <Scoreboard items={[
-        { label: "Prepaid by players", value: rs(prepaid), sub: "paid before they arrive" },
-        { label: "MatchPlay off-peak fee (10%)", value: rs(feeTotal), sub: `${fees.length} off-peak bookings` },
-        { label: "No-shows prevented", value: rs(prevented), sub: `${preventedN} forfeited shares you kept` },
         { label: "Filled by MatchPlay", value: `${mpPct}%`, sub: `${mp.length} MatchPlay, ${walk.length} walk-in upcoming` },
+        { label: "Players coming", value: mpPlayers, sub: "in booked MatchPlay games" },
+        { label: "Open games", value: openGames.length, sub: "waiting for players" },
       ]} />
 
       <div className="mt-8 grid items-start gap-8 lg:grid-cols-[1fr_22rem]">
@@ -48,7 +42,7 @@ export default async function VenueDashboard() {
           <h2 className="mb-3 text-2xl font-bold">Upcoming bookings</h2>
           <div className="card overflow-x-auto">
             <table className="w-full text-left">
-              <thead><tr className="border-b-2 border-ink text-sm text-muted"><th className="p-3">When</th><th className="p-3">Court</th><th className="p-3">Source</th><th className="p-3 text-right">Amount</th></tr></thead>
+              <thead><tr className="border-b-2 border-ink text-sm text-muted"><th className="p-3">When</th><th className="p-3">Court</th><th className="p-3">Source</th><th className="p-3 text-right">Court price</th></tr></thead>
               <tbody className="divide-y divide-line">
                 {upcoming.map((b) => (
                   <tr key={b.id}>

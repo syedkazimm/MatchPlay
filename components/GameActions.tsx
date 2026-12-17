@@ -1,17 +1,31 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { leave, submitResultAction, opponentAction } from "@/app/actions";
-import { rs } from "@/lib/format";
+import { join, leave, submitResultAction } from "@/app/actions";
 
-export function LeaveButton({ gameId, late, amount, hours, unverified }: { gameId: number; late: boolean; amount: number; hours: number; unverified: boolean }) {
+export function JoinButton({ gameId }: { gameId: number }) {
+  const [error, setError] = useState("");
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  return (
+    <>
+      <button className="btn btn-primary w-full" disabled={pending} onClick={() => start(async () => {
+        setError("");
+        try { await join(gameId); router.refresh(); } catch (e) { setError(e instanceof Error ? e.message : "Could not join this game"); }
+      })}>{pending ? "Joining…" : "Join game"}</button>
+      {error && <p role="alert" className="rounded-md bg-clay-tint p-3 text-sm font-semibold text-clay">{error}</p>}
+    </>
+  );
+}
+
+export function LeaveButton({ gameId, late, hours }: { gameId: number; late: boolean; hours: number }) {
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();
   if (msg) return (
     <div role="status" className={`rounded-lg border p-4 ${msg.ok ? "border-turf bg-turf-tint text-turf" : "border-clay bg-clay-tint text-clay"}`}>
-      <div className="font-bold">{msg.ok ? "Spot cancelled" : "Share forfeited"}</div>
+      <div className="font-bold">{msg.ok ? "Spot cancelled" : "Late cancellation"}</div>
       <div className="text-base">{msg.t}</div>
       <button className="btn btn-ghost btn-sm mt-3" onClick={() => router.push("/my-games")}>OK</button>
     </div>
@@ -19,19 +33,19 @@ export function LeaveButton({ gameId, late, amount, hours, unverified }: { gameI
   if (!open) return <button className="btn btn-danger w-full" onClick={() => setOpen(true)}>Cancel my spot</button>;
   return (
     <div className={`space-y-3 rounded-lg border p-4 ${late ? "border-clay bg-clay-tint" : "border-line bg-surface"}`}>
-      <div className="font-bold">{late ? `Late cancellation: ${rs(amount)} will be forfeited` : unverified ? "Give up your spot?" : "Cancel for a full refund?"}</div>
+      <div className="font-bold">{late ? "Late cancellation: your reliability score drops" : "Give up your spot?"}</div>
       <p className="text-base text-muted">
         {late
-          ? `This game starts in ${Math.max(0, hours).toFixed(1)} hours, inside the 12-hour cutoff. Your share goes to the venue so the other players are protected, and your reliability score drops.`
-          : unverified ? "Your spot reopens. If you already sent the money, we will check it and send it back." : `You're outside the 12-hour cutoff, so we send ${rs(amount)} back and your spot reopens for someone else.`}
+          ? `This game starts in ${Math.max(0, hours).toFixed(1)} hours, inside the 12-hour cutoff. The other players were counting on you, so this counts against your reliability score.`
+          : "You're outside the 12-hour cutoff, so your spot reopens for someone else and your reliability score is not affected."}
       </p>
       <div className="grid grid-cols-2 gap-2">
         <button className="btn btn-ghost" onClick={() => setOpen(false)}>Keep my spot</button>
         <button className="btn btn-danger" disabled={pending} onClick={() => start(async () => {
           const o = await leave(gameId);
-          setMsg(o === "refunded"
-            ? { ok: true, t: unverified ? "The spot is open again. If you sent money, we will send it back." : `We will send ${rs(amount)} back to you. The spot is open again.` }
-            : { ok: false, t: `${rs(amount)} went to the venue. The other players' money is protected.` });
+          setMsg(o === "early"
+            ? { ok: true, t: "The spot is open again for someone else." }
+            : { ok: false, t: "The spot is open again. This late cancellation lowers your reliability score." });
         })}>{late ? "Cancel anyway" : "Yes, cancel"}</button>
       </div>
     </div>
@@ -60,13 +74,6 @@ export function ScoreForm({ gameId, scoring, mySide, mine, theirs, disputed }: {
     <div className="space-y-3 card p-4">
       <div className="text-lg font-bold">Score submitted: You {mine[0]} – {mine[1]} Opponents</div>
       <p className="text-base text-muted">Waiting for the other side to confirm. Ratings update only once both sides agree.</p>
-      <div className="rounded-md border border-dashed border-muted p-3">
-        <div className="mb-2 text-sm text-muted">Demo only: answer as the other side</div>
-        <div className="grid grid-cols-2 gap-2">
-          <button className="btn btn-primary btn-sm" disabled={pending} onClick={() => start(async () => { await opponentAction(gameId, true); done(); })}>They agree</button>
-          <button className="btn btn-danger btn-sm" disabled={pending} onClick={() => start(async () => { await opponentAction(gameId, false); done(); })}>They disagree</button>
-        </div>
-      </div>
     </div>
   );
   const num = (v: number, set: (n: number) => void, label: string) => (

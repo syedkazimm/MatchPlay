@@ -29,7 +29,7 @@ export const A = {
   offPeakHourMargin: 2500, // placeholder: extra venue margin from one filled off-peak hour
   // Product rules
   lateCancelCutoffHours: 12,
-  fillCutoffHours: 3, // unfilled games are cancelled & refunded this long before start
+  fillCutoffHours: 3, // unfilled games are cancelled this long before start
   fitRange: 0.6,
   kFactor: 0.08,
   kProvisional: 0.16,

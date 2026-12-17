@@ -18,7 +18,7 @@ export default async function Create() {
   const ps = await db.playerSport.findMany({ where: { userId: me.id } });
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader title="Create a game" sub="Pick a slot. Others who fit your level can join and prepay." />
+      <PageHeader title="Create a game" sub="Pick a slot. Others who fit your level can join. Everyone pays at the court." />
       <CreateGameForm
         sports={sports.map((s) => ({ id: s.id, name: s.name, caps: capacityOptions(s.format) }))}
         courts={courts.map((c) => ({ id: c.id, name: c.name, venue: c.venue.name, area: c.venue.area, sportId: c.sportId, price: c.pricePerHour }))}
