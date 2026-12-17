@@ -15,7 +15,8 @@ function karachiMidnight(now: Date) {
 export async function topUpSlots(courtIds: number[], now: Date) {
   if (!courtIds.length) return;
   const today = karachiMidnight(now);
-  const end = new Date(today.getTime() + DAYS_AHEAD * DAY);
+  // the last day's slots run past midnight (until LAST_HOUR), so look that far for existing ones
+  const end = new Date(today.getTime() + (DAYS_AHEAD - 1) * DAY + (LAST_HOUR + 1) * 36e5);
   const existing = await db.slot.findMany({ where: { courtId: { in: courtIds }, startsAt: { gte: today, lt: end } }, select: { courtId: true, startsAt: true } });
   const have = new Set(existing.map((s) => `${s.courtId}:${s.startsAt.getTime()}`));
   const rows = [];

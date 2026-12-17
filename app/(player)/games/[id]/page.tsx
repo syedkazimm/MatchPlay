@@ -6,8 +6,9 @@ import { getNow } from "@/lib/demo";
 import { gameViews, parseBands } from "@/lib/queries";
 import { Status, TierBadge, PageHeader } from "@/components/ui";
 import Court from "@/components/Court";
-import { JoinButton, LeaveButton, ScoreForm } from "@/components/GameActions";
-import { rs, fmtWhen } from "@/lib/format";
+import { HostPlayerActions, JoinButton, LeaveButton, ScoreForm } from "@/components/GameActions";
+import { WALLETS, fmtMobile, whatsappLink, type Wallet } from "@/lib/wallet";
+import { rs, fmtWhen, fmtDate } from "@/lib/format";
 import { avg } from "@/lib/rating";
 import { hoursUntil, isLateCancel } from "@/lib/payments";
 import { canSubmitResult } from "@/lib/booking";
@@ -41,6 +42,13 @@ export default async function GameDetail({ params }: { params: Promise<{ id: str
   const myFinal = r?.confirmed ? flip(r.scoreA, r.scoreB) : null;
   const teamAvg = (t: string) => avg(g.players.filter((p) => p.team === t).map((p) => p.rating));
   const canJoin = !mePlayer && left > 0 && (g.status === "open" || g.status === "confirmed") && !past;
+  // games hosted by a player: joiners send their share to the host's wallet
+  const hosted = !!(g.hostAccount && g.hostWhatsapp && g.hostWallet);
+  const isHost = g.creatorId === me.id;
+  const running = (g.status === "open" || g.status === "confirmed") && !past;
+  const wallet = WALLETS[g.hostWallet as Wallet] ?? g.hostWallet;
+  const others = g.players.filter((p) => p.userId !== g.creatorId);
+  const paidN = others.filter((p) => p.paymentStatus === "paid").length;
 
   return (
     <>
@@ -48,10 +56,46 @@ export default async function GameDetail({ params }: { params: Promise<{ id: str
       <div className="mt-3">
         <PageHeader
           title={`${g.sport.name} ${g.sport.format}`}
-          sub={<><b className="text-ink">{fmtWhen(g.startsAt, now)}</b> at {g.venue.name}, {g.court.name}, {g.venue.area}{!g.isPeak && " · off-peak"}</>}
+          sub={<><b className="text-ink">{fmtWhen(g.startsAt, now)}</b> at {g.venue.name}, {g.court.name}, {g.venue.area}{!g.isPeak && " · off-peak"}{g.creator.role === "PLAYER" && <> · hosted by <b className="text-ink">{isHost ? "you" : g.creator.name}</b></>}</>}
           right={<Status s={g.status} />}
         />
       </div>
+
+      {hosted && !isHost && mePlayer?.paymentStatus === "pending" && running && (
+        <section className="card mb-6 max-w-xl space-y-3 border-2 border-ink p-4">
+          <h2 className="text-xl font-bold">Pay the host to keep your spot</h2>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+            <dt className="text-muted">Amount</dt><dd className="num text-2xl">{rs(g.pricePerPlayer)}</dd>
+            <dt className="text-muted">{wallet}</dt><dd className="num text-xl">{fmtMobile(g.hostAccount!)}</dd>
+            <dt className="text-muted">Account name</dt><dd className="font-semibold">{g.creator.name}</dd>
+          </dl>
+          <p>Then send the screenshot on WhatsApp to <b className="num">{fmtMobile(g.hostWhatsapp!)}</b>. The host confirms your payment here, and can remove players who have not paid.</p>
+          <a href={whatsappLink(g.hostWhatsapp!, `MatchPlay: I've sent ${rs(g.pricePerPlayer)} for ${g.sport.name} at ${g.venue.name}, ${fmtDate(g.startsAt)}. Screenshot attached. (${me.name})`)} target="_blank" rel="noopener noreferrer" className="btn btn-primary w-full">Send the screenshot on WhatsApp</a>
+        </section>
+      )}
+
+      {hosted && isHost && running && (
+        <section className="card mb-6 p-4">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-xl font-bold">Payments from your players</h2>
+            <span className="text-muted"><b className="num text-ink">{rs(paidN * g.pricePerPlayer)}</b> received from {paidN} of {others.length}</span>
+          </div>
+          <p className="mb-3 text-sm text-muted">Players send {rs(g.pricePerPlayer)} to your {wallet} {fmtMobile(g.hostAccount!)} and WhatsApp the screenshot to {fmtMobile(g.hostWhatsapp!)}. Mark each one when the money is in your account. You pay the venue {rs(courtTotal)} for the court.</p>
+          {others.length === 0 ? <p className="text-muted">Nobody has joined yet.</p> : (
+            <ul className="divide-y divide-line">
+              {others.map((p) => (
+                <li key={p.userId} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div>
+                    <div className="font-semibold">{p.name}</div>
+                    <div className={`text-sm font-semibold ${p.paymentStatus === "paid" ? "text-turf" : "text-sand"}`}>{p.paymentStatus === "paid" ? "Paid" : p.paymentStatus === "pending" ? "Not received yet" : "Pays at the court"}</div>
+                  </div>
+                  <HostPlayerActions gameId={g.id} userId={p.userId} name={p.name} paid={p.paymentStatus !== "pending"} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <div className="grid items-start gap-8 lg:grid-cols-[1fr_22rem]">
         <section>
@@ -91,25 +135,29 @@ export default async function GameDetail({ params }: { params: Promise<{ id: str
 
         <aside className="space-y-3">
           <div className="card p-4">
-            <div className="text-sm text-muted">Your share, paid at the court</div>
+            <div className="text-sm text-muted">{hosted ? (isHost ? "Each player sends you" : "Your share, sent to the host") : "Your share, paid at the court"}</div>
             <div className="num text-5xl">{rs(g.pricePerPlayer)}</div>
-            <div className="text-sm text-muted">Court {rs(courtTotal)} split between {g.capacity} players. Pay the venue when you arrive.</div>
+            <div className="text-sm text-muted">Court {rs(courtTotal)} split between {g.capacity} players.{hosted ? " The host pays the venue." : " Pay the venue when you arrive."}</div>
           </div>
           {canJoin && (
             <>
               {g.status === "confirmed" && <p className="rounded-md bg-sand-tint p-3 text-sm font-semibold text-sand">A player dropped out. The court is already booked; we just need a replacement.</p>}
               <JoinButton gameId={g.id} />
-              <p className="text-sm text-muted">Nothing to pay now. The court books itself when every spot is taken, and you pay the venue at the court.</p>
+              <p className="text-sm text-muted">{hosted
+                ? `After you join, send ${rs(g.pricePerPlayer)} to the host's ${wallet} and WhatsApp them the screenshot. The host can remove players who don't pay.`
+                : "Nothing to pay now. The court books itself when every spot is taken, and you pay the venue at the court."}</p>
             </>
           )}
 
           {mePlayer && !past && (
             <>
               <div className="rounded-lg bg-turf-tint p-4">
-                <div className="font-bold text-turf">You&apos;re in. Bring {rs(g.pricePerPlayer)} to pay at the court.</div>
+                <div className="font-bold text-turf">{isHost ? "You're hosting this game." : !hosted || mePlayer.paymentStatus === "at_court" ? `You're in. Bring ${rs(g.pricePerPlayer)} to pay at the court.` : mePlayer.paymentStatus === "paid" ? "You're in. The host confirmed your payment." : "You're in. Waiting for the host to confirm your payment."}</div>
                 <div>{g.status === "confirmed" ? "The court is booked. See you there." : `Waiting for ${left} more. The court books itself when every spot is taken.`}</div>
               </div>
-              <LeaveButton gameId={g.id} late={late} hours={hrs} />
+              {isHost
+                ? <p className="text-sm text-muted">As the host you can&apos;t leave your own game.</p>
+                : <LeaveButton gameId={g.id} late={late} hours={hrs} paidHost={hosted && mePlayer.paymentStatus === "paid"} />}
             </>
           )}
 

@@ -11,7 +11,7 @@ export type PlayerView = {
 export async function gameViews(where: Prisma.GameWhereInput, me?: { id: number } | null, orderBy: Prisma.GameOrderByWithRelationInput = { startsAt: "asc" }) {
   const games = await db.game.findMany({
     where, orderBy,
-    include: { sport: true, venue: true, slot: true, court: true, result: true, players: { include: { user: true } } },
+    include: { sport: true, venue: true, slot: true, court: true, result: true, creator: { select: { id: true, name: true, role: true } }, players: { include: { user: true }, orderBy: { id: "asc" } } },
   });
   const sportIds = [...new Set(games.map((g) => g.sportId))];
   const userIds = [...new Set([...games.flatMap((g) => g.players.map((p) => p.userId)), ...(me ? [me.id] : [])])];

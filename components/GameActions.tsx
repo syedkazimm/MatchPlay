@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { join, leave, submitResultAction } from "@/app/actions";
+import { join, leave, submitResultAction, hostMarkPaidAction, hostRemoveAction } from "@/app/actions";
 
 export function JoinButton({ gameId }: { gameId: number }) {
   const [error, setError] = useState("");
@@ -18,7 +18,33 @@ export function JoinButton({ gameId }: { gameId: number }) {
   );
 }
 
-export function LeaveButton({ gameId, late, hours }: { gameId: number; late: boolean; hours: number }) {
+/** Host's buttons for one player: confirm their payment arrived, or remove them (asks first). */
+export function HostPlayerActions({ gameId, userId, name, paid }: { gameId: number; userId: number; name: string; paid: boolean }) {
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState("");
+  const [pending, start] = useTransition();
+  const run = (fn: () => Promise<void>) => start(async () => {
+    setError("");
+    try { await fn(); setConfirming(false); } catch (e) { setError(e instanceof Error ? e.message : "That did not work"); }
+  });
+  if (confirming) return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-sm font-semibold">Remove {name}?</span>
+      <button className="btn btn-danger btn-sm" disabled={pending} onClick={() => run(() => hostRemoveAction(gameId, userId))}>Yes, remove</button>
+      <button className="btn btn-ghost btn-sm" disabled={pending} onClick={() => setConfirming(false)}>Keep</button>
+      {error && <span role="alert" className="text-sm text-clay">{error}</span>}
+    </div>
+  );
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {!paid && <button className="btn btn-primary btn-sm" disabled={pending} onClick={() => run(() => hostMarkPaidAction(gameId, userId))}>Payment received</button>}
+      <button className="btn btn-ghost btn-sm" disabled={pending} onClick={() => setConfirming(true)}>Remove</button>
+      {error && <span role="alert" className="text-sm text-clay">{error}</span>}
+    </div>
+  );
+}
+
+export function LeaveButton({ gameId, late, hours, paidHost }: { gameId: number; late: boolean; hours: number; paidHost?: boolean }) {
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [pending, start] = useTransition();
@@ -38,6 +64,7 @@ export function LeaveButton({ gameId, late, hours }: { gameId: number; late: boo
         {late
           ? `This game starts in ${Math.max(0, hours).toFixed(1)} hours, inside the 12-hour cutoff. The other players were counting on you, so this counts against your reliability score.`
           : "You're outside the 12-hour cutoff, so your spot reopens for someone else and your reliability score is not affected."}
+        {paidHost && " You already paid the host: ask them directly for your money back. MatchPlay does not hold it."}
       </p>
       <div className="grid grid-cols-2 gap-2">
         <button className="btn btn-ghost" onClick={() => setOpen(false)}>Keep my spot</button>

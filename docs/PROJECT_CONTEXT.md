@@ -10,7 +10,7 @@ Current state as of **17 December 2026** (last pushed commit `a394583` on `origi
 
 **MatchPlay** ("Find your game") is a skill-based matchmaking and court-booking website for sport in **Karachi, Pakistan**.
 
-Players join open games that match their level, area and time. Joining is free: **players pay the venue directly at the court** (pre-paying through MatchPlay was removed on 17 Dec). When a game is full the court is booked automatically. Confirmed results update ratings, so later matches are fairer.
+Players join open games that match their level, area and time. Games are **hosted by players** (since 17 Dec): the host picks a free or venue-posted slot and enters a wallet (JazzCash or Easypaisa), account number and WhatsApp number. Players who join send their share to the host and WhatsApp the screenshot; the host marks each payment received or removes the player. The host pays the venue. MatchPlay never holds game money. When a game is full the court is booked automatically. Confirmed results update ratings, so later matches are fairer.
 
 It started as a demo for a university entrepreneurship evaluation and is now being prepared to go live on Render. **Subscription payments are real but manual** (Plus and Venue Pro only): transfer to a JazzCash account, WhatsApp screenshot, admin approval. Court money never passes through MatchPlay.
 
@@ -40,7 +40,7 @@ One responsive website. Visitors see a public landing page at `/` with Sign in a
 
 **Venue approval:** a new venue can add courts straight away but is hidden from players and cannot post slots until approved. Admin can Approve, Suspend, or Reject (reject deletes the pending venue and its owner's account).
 
-**Admin players page:** search by name, email or phone, filter by Plus state, and open a player to see every Plus and game payment: when it was requested and decided (real time, not the demo clock), its status, and for Plus the end date it bought. Payments decided before 12 December have no decided date, and player-withdrawn Plus requests from before then show as "Not received".
+**Admin players page:** search by name, email or phone, filter by Plus state, and open a player to see every Plus and game payment: when it was requested and decided (real time, not the demo clock), its status, and for Plus the end date it bought. "Total paid" counts approved Plus payments only; old game pre-payments are listed separately and not counted, and payments waiting for approval are shown next to the total (17 Dec). Payments decided before 12 December have no decided date, and player-withdrawn Plus requests from before then show as "Not received".
 
 **Hidden date editor:** `/admin/edit-dates` (admin only, not in the nav, not linked anywhere). It opens on a list of every venue owner and player, in two groups (with an optional filter by name, email, phone or venue); click one to change their account-created date and each payment's made/decided dates, in Karachi time. No future dates; a payment cannot be decided before it was made. Every change is stored in `DateEdit` (old and new value, which admin) and shown as a change log on that page. Changing dates moves the Signups chart and history tables but not Plus end dates.
 
@@ -53,7 +53,8 @@ One responsive website. Visitors see a public landing page at `/` with Sign in a
 - **Sports are templates** (rows in `Sport`): Padel, Futsal, Badminton, Box Cricket. Admin can add more.
 - **Ratings:** per sport, 1.0 to 5.0. Elo-style on team averages, K = 0.08 (0.16 for the first 2 games). Tiers: Bronze 1.0–2.4, Silver 2.5–3.2, Gold 3.3–4.0, Platinum 4.1–5.0. New players are hidden from leaderboards until 2 confirmed games.
 - **Teams:** snake draft by rating, then swaps to shrink the average gap.
-- **Court money:** share = court price ÷ players, rounded up, shown to players as "paid at the court". Joining (`joinGame` in `lib/booking.ts`) takes the spot straight away; `GamePlayer.paymentStatus` is `at_court` (`AT_COURT` in `lib/payments.ts`). There is no game checkout page any more.
+- **Hosts and game money:** share = court price ÷ players, rounded up. `createGame` needs `host` details (stored on `Game.hostWallet/hostAccount/hostWhatsapp`, numbers as `03XXXXXXXXX`, helpers in `lib/wallet.ts`) and puts the host in the game (`GamePlayer.paymentStatus = "host"`). `joinGame` takes the spot straight away with status `pending`; the host's `hostMarkPaid` sets `paid`, `hostRemovePlayer` removes the player (no reliability penalty; spot reopens; only before start). The host cannot leave their own game. The host's numbers are shown only to players who have joined. Old games from before this use `at_court`.
+- **Venues post slots, not games:** "Post slot" sets `Slot.status = "posted"` (Unpost sets it back to `free`). Create a game lists posted slots first, labelled "posted by venue", then other free slots. Find a game and the Home feed show only games whose creator is a PLAYER (`Game.creator` relation).
 - **Subscription payments (Plus, Pro):** the player or venue owner transfers to the account in `PAY_TO` (`lib/assumptions.ts`) and WhatsApps the screenshot with reference `MP-<id>`. Admin ▸ Payments approves (`paid`) or rejects (`rejected`). Old game payments, refunds owed and forfeits from before 17 Dec can still be handled there.
 - **Joining closes** 3 hours before start for games that are still open.
 - **Unfilled games** are cancelled 3 hours before start by `sweepUnfilled`, which runs whenever any player page or Admin ▸ Payments is loaded (no cron). The slot is freed. Full games left open from the old pay-first flow are booked by the same sweep.
@@ -82,7 +83,7 @@ One responsive website. Visitors see a public landing page at `/` with Sign in a
 | `app/api/health` | Health check (also checks the database) |
 | `app/api/cron/sweep` | Cancels unfilled games; **not scheduled**, needs `CRON_SECRET`; left over from the removed cron job |
 | `components/TransferDetails.tsx` | The "send Rs X by JazzCash, WhatsApp the screenshot" box used by every checkout |
-| `prisma/migrations` | `init`, `venue_approval` (`Venue.approved`), `plus_expiry` (`User.plusUntil`), `payment_history` (`Payment.decidedAt`, `Payment.coversUntil`), `date_edits` (`DateEdit` log) |
+| `prisma/migrations` | `init`, `venue_approval` (`Venue.approved`), `plus_expiry` (`User.plusUntil`), `payment_history` (`Payment.decidedAt`, `Payment.coversUntil`), `date_edits` (`DateEdit` log), `player_hosts` (host wallet fields, `Game.creatorId` foreign key, empty venue games turned into posted slots, duplicate slot clean-up) |
 | `components/` | Shared UI |
 | `lib/` | `booking`, `rating`, `balance`, `payments`, `slots`, `auth`, `demo`, `assumptions` |
 | `prisma/seed.ts` | Demo data; **wipes every table**; only runs when `DEMO_MODE=true` |
@@ -142,6 +143,7 @@ Free plan limits: the database expires after 30 days; the web service sleeps whe
 - [x] 3-day Plus plan can be bought again after Plus ends; venue owners added to the hidden date editor (16 Dec)
 - [x] More Karachi areas in sign-up and filters (12, including Gulistan-e-Johar) (12 Dec)
 - [x] Players see when Plus ends (Home banner 3 days before and 14 days after, Home card, Profile, Plus page with their Plus payments); Admin ▸ Players lists every player with Plus status and opens each player's subscription and payment history (12 Dec)
+- [x] Player hosts: venues post slots, Create a game shows them first, Find a game shows only player-hosted games, host wallet + WhatsApp details, joiners pay the host, host marks paid or removes; fixed duplicate after-midnight slots on day 7 (17 Dec)
 - [x] Players pay at the court: pre-paying for games removed, joining is instant, venue dashboard and admin revenue no longer show prepaid money or the 10% fee; demo agree/disagree buttons removed; court slots run until 2 AM (17 Dec)
 - [x] 15 unit tests passing, type check and lint clean (re-run 17 December)
 

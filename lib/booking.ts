@@ -1,7 +1,7 @@
 import { db } from "./db";
 import { A } from "./assumptions";
 import { balanceTeams } from "./balance";
-import { AT_COURT, isLateCancel, plusEndsAt, sharePrice } from "./payments";
+import { AT_COURT, HOST, isLateCancel, plusEndsAt, sharePrice } from "./payments";
 import { updateRatings } from "./rating";
 import { karachiHour } from "./format";
 
@@ -16,6 +16,10 @@ export async function ensureSlot(courtId: number, startsAt: Date) {
   });
 }
 
+/**
+ * A player hosts a game on a free or venue-posted slot. The host is in the game from the start and
+ * collects everyone else's share in their own wallet (hostWallet / hostAccount, screenshot to hostWhatsapp).
+ */
 export async function createGame(o: {
   courtId: number;
   startsAt: Date;
@@ -23,19 +27,24 @@ export async function createGame(o: {
   minRating: number;
   maxRating: number;
   capacity: number;
+  host: { wallet: string; account: string; whatsapp: string };
 }) {
   const court = await db.court.findUniqueOrThrow({ where: { id: o.courtId }, include: { venue: true } });
   if (!court.venue.approved) throw new Error("This venue has not been approved yet");
   const slot = await ensureSlot(o.courtId, o.startsAt);
-  if (slot.status !== "free") throw new Error("That slot is already taken");
-  await db.slot.update({ where: { id: slot.id }, data: { status: "held" } });
-  return db.game.create({
+  // only one host gets a slot: claim it before creating the game
+  const claimed = await db.slot.updateMany({ where: { id: slot.id, status: { in: ["free", "posted"] } }, data: { status: "held" } });
+  if (claimed.count !== 1) throw new Error("That slot is already taken");
+  const game = await db.game.create({
     data: {
       sportId: court.sportId,
       venueId: court.venueId,
       courtId: court.id,
       slotId: slot.id,
       creatorId: o.creatorId,
+      hostWallet: o.host.wallet,
+      hostAccount: o.host.account,
+      hostWhatsapp: o.host.whatsapp,
       startsAt: o.startsAt,
       minRating: o.minRating,
       maxRating: o.maxRating,
@@ -44,11 +53,20 @@ export async function createGame(o: {
       status: "open",
     },
   });
+  await db.gamePlayer.create({ data: { gameId: game.id, userId: o.creatorId, paymentStatus: HOST } });
+  await db.user.update({ where: { id: o.creatorId }, data: { relJoined: { increment: 1 } } });
+  return game;
+}
+
+/** A venue offers an empty slot for a player to host. No game exists until a player creates one on it. */
+export async function postSlot(slotId: number, posted: boolean) {
+  await db.slot.updateMany({ where: { id: slotId, status: posted ? "free" : "posted" }, data: { status: posted ? "posted" : "free" } });
 }
 
 /**
- * Join a game. Players pay the venue directly at the court, so the spot is theirs straight away.
- * When the last spot is taken the court books itself (see confirmIfFull).
+ * Join a game. The spot is the player's straight away; they then send their share to the host and
+ * WhatsApp the screenshot, and the host marks it paid (or removes them). When the last spot is taken
+ * the court books itself (see confirmIfFull).
  */
 export async function joinGame(gameId: number, userId: number, now: Date) {
   // Serializable so two people taking the last spot at once cannot both get it.
@@ -61,7 +79,7 @@ export async function joinGame(gameId: number, userId: number, now: Date) {
           if (game.status === "open" && game.startsAt.getTime() < now.getTime() + A.fillCutoffHours * 36e5) throw new Error("Joining has closed for this game");
           if (game.players.some((p) => p.userId === userId)) throw new Error("You already joined this game");
           if (game.players.length >= game.capacity) throw new Error("This game is full");
-          await tx.gamePlayer.create({ data: { gameId, userId, paymentStatus: AT_COURT } });
+          await tx.gamePlayer.create({ data: { gameId, userId, paymentStatus: game.hostAccount ? "pending" : AT_COURT } });
           await tx.user.update({ where: { id: userId }, data: { relJoined: { increment: 1 } } });
         },
         { isolationLevel: "Serializable" },
@@ -131,12 +149,36 @@ export async function leaveGame(gameId: number, userId: number, now: Date): Prom
   const game = await db.game.findUniqueOrThrow({ where: { id: gameId } });
   const gp = await db.gamePlayer.findUnique({ where: { gameId_userId: { gameId, userId } } });
   if (!gp) throw new Error("You are not in this game");
+  if (gp.paymentStatus === HOST) throw new Error("The host cannot leave their own game");
   const outcome = isLateCancel(game.startsAt, now) ? "late" : "early";
   await db.gamePlayer.delete({ where: { id: gp.id } });
   // reopen: clear teams until the game fills again
   await db.gamePlayer.updateMany({ where: { gameId }, data: { team: null } });
   if (outcome === "early") await db.user.update({ where: { id: userId }, data: { relJoined: { decrement: 1 } } });
   return outcome;
+}
+
+/** The host confirms a player's share arrived in their wallet. */
+export async function hostMarkPaid(gameId: number, hostId: number, userId: number) {
+  await assertHost(gameId, hostId);
+  await db.gamePlayer.updateMany({ where: { gameId, userId, paymentStatus: "pending" }, data: { paymentStatus: "paid" } });
+}
+
+/** The host removes a player (for example one who never paid). The spot reopens; the player's reliability is not affected. */
+export async function hostRemovePlayer(gameId: number, hostId: number, userId: number, now: Date) {
+  const game = await assertHost(gameId, hostId);
+  if (game.startsAt.getTime() <= now.getTime()) throw new Error("This game has already started");
+  const removed = await db.gamePlayer.deleteMany({ where: { gameId, userId, paymentStatus: { not: HOST } } });
+  if (!removed.count) return;
+  await db.gamePlayer.updateMany({ where: { gameId }, data: { team: null } });
+  await db.user.update({ where: { id: userId }, data: { relJoined: { decrement: 1 } } });
+}
+
+async function assertHost(gameId: number, hostId: number) {
+  const game = await db.game.findUniqueOrThrow({ where: { id: gameId } });
+  if (game.creatorId !== hostId) throw new Error("Only the host can do that");
+  if (game.status !== "open" && game.status !== "confirmed") throw new Error("This game is no longer running");
+  return game;
 }
 
 /** Cancel an unfilled game and release the slot. */

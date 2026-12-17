@@ -2,7 +2,7 @@ import { requireRole } from "@/lib/auth";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { getNow } from "@/lib/demo";
-import { postSlot } from "@/app/actions";
+import { postSlotAction } from "@/app/actions";
 import { topUpSlots } from "@/lib/slots";
 import { A } from "@/lib/assumptions";
 import { rs, karachiHour } from "@/lib/format";
@@ -36,7 +36,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
         </div>
       </div>
       <div className="flex flex-wrap gap-3 text-sm font-semibold">
-        <Legend c="bg-court" t="MatchPlay booking" /><Legend c="bg-line" t="Walk-in" /><Legend c="bg-ball border border-ink" t="Open game" /><Legend c="border border-dashed border-muted" t="Free, peak" /><Legend c="border border-dashed border-sand bg-sand-tint" t="Free, off-peak" />
+        <Legend c="bg-court" t="MatchPlay booking" /><Legend c="bg-line" t="Walk-in" /><Legend c="bg-ball border border-ink" t="Open game" /><Legend c="border-2 border-court bg-court-tint" t="Posted, waiting for a host" /><Legend c="border border-dashed border-muted" t="Free, peak" /><Legend c="border border-dashed border-sand bg-sand-tint" t="Free, off-peak" />
       </div>
       <div className="card overflow-x-auto p-3">
         <table className="w-full min-w-[820px] border-separate border-spacing-1.5 text-center">
@@ -53,10 +53,17 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
                   if (booking?.source === "MATCHPLAY") return <td key={d}><div className="rounded bg-court px-1 py-2 text-xs font-bold text-white">MatchPlay<br />{rs(booking.amount)}</div></td>;
                   if (g && g.status === "open") return <td key={d}><div className="rounded border border-ink bg-ball px-1 py-2 text-xs font-bold">Open {g.players.length}/{g.capacity}</div></td>;
                   if (s.status === "booked") return <td key={d}><div className="rounded bg-line px-1 py-2 text-xs font-bold">Walk-in</div></td>;
+                  if (s.status === "posted") return (
+                    <td key={d}>
+                      <form action={postSlotAction.bind(null, s.id, false)}>
+                        <button title="Take this slot back off MatchPlay" className="w-full rounded border-2 border-court bg-court-tint px-1 py-2 text-xs font-bold text-court">Posted<br /><span className="font-semibold text-muted">Unpost</span></button>
+                      </form>
+                    </td>
+                  );
                   const past = !court.venue.approved || s.startsAt.getTime() < now.getTime() + 4 * 36e5;
                   return (
                     <td key={d}>
-                      <form action={postSlot.bind(null, s.id, court.sport.slug === "futsal" ? 10 : court.sport.slug === "box-cricket" ? 12 : 4, 1.5, 4.5)}>
+                      <form action={postSlotAction.bind(null, s.id, true)}>
                         <button disabled={past} title={!court.venue.approved ? "Available once your venue is approved" : s.isPeak ? "Peak slot" : "Off-peak slot"} className={`w-full rounded border border-dashed px-1 py-2 text-xs font-bold hover:bg-court-tint disabled:opacity-30 ${s.isPeak ? "border-muted text-muted" : "border-sand bg-sand-tint text-sand"}`}>
                           {s.isPeak ? "Peak" : "Off-peak"}<br /><span className="text-court">Post slot</span>
                         </button>
@@ -69,7 +76,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
           </tbody>
         </table>
       </div>
-      <p className="text-base text-muted">Tap “Post slot” on a free slot to publish it as an open game at {rs(court.pricePerHour)} ÷ players. Players pay you at the court.</p>
+      <p className="text-base text-muted">Tap “Post slot” on a free slot to offer it on MatchPlay. Players see it first when they create a game; the player who hosts it collects the shares and pays you {rs(court.pricePerHour)} for the court.</p>
     </div>
   );
 }

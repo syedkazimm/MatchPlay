@@ -21,7 +21,7 @@ export default async function Home() {
   const upcomingAll = await gameViews({ status: { in: ["open", "confirmed"] }, startsAt: { gte: new Date(now.getTime() - 2 * 36e5) }, players: { some: { userId: me.id } } }, me);
   const next = upcomingAll[0];
   const needsResult = await gameViews({ status: { in: ["confirmed", "disputed"] }, startsAt: { lt: new Date(now.getTime() - 36e5) }, players: { some: { userId: me.id } } }, me);
-  const feed = await gameViews({ status: { in: ["open", "confirmed"] }, startsAt: { gte: now, lte: new Date(now.getTime() + 7 * 864e5) } }, me);
+  const feed = await gameViews({ status: { in: ["open", "confirmed"] }, creator: { role: "PLAYER" }, startsAt: { gte: now, lte: new Date(now.getTime() + 7 * 864e5) } }, me);
   const forYou = sortForYou(feed).slice(0, 3);
   const ranked = mySports.filter((s) => !s.provisional);
   const plus = plusStatus(me, now);

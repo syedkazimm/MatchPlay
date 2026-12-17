@@ -158,11 +158,20 @@ async function main() {
   // ---------- Games ----------
   const pool = (slug: string, min: number, max: number, exclude: number[] = []) =>
     shuffle(rated[slug].filter((r) => r.id !== hamza.id && r.rating >= min && r.rating <= max && !exclude.includes(r.id))).map((r) => r.id);
+  // Games are hosted by players. `creator` may be a venue owner (the venue offered the slot): then the first
+  // joiner hosts it. Most joiners have already paid the host; the rest are still waiting for the host to check.
+  const ownerIds = new Set(owners.map((o) => o.id));
+  const walletNo = (id: number) => id === hamza.id ? "03001234567" : `0300${String(2000000 + id * 7919).slice(-7)}`;
   async function game(venue: string, court: string, start: Date, min: number, max: number, cap: number, creator: number, joiners: number[]) {
     const courtId = V[venue].courts[court];
     await clearWalkin(courtId, start);
-    const g = await createGame({ courtId, startsAt: start, creatorId: creator, minRating: min, maxRating: max, capacity: cap });
-    for (const u of joiners) await joinGame(g.id, u, DEMO_NOW);
+    const host = ownerIds.has(creator) ? joiners[0] : creator;
+    const n = walletNo(host);
+    const g = await createGame({ courtId, startsAt: start, creatorId: host, minRating: min, maxRating: max, capacity: cap, host: { wallet: rand() < 0.6 ? "JAZZCASH" : "EASYPAISA", account: n, whatsapp: n } });
+    for (const u of joiners.filter((x) => x !== host)) {
+      await joinGame(g.id, u, DEMO_NOW);
+      if (rand() < 0.7) await db.gamePlayer.updateMany({ where: { gameId: g.id, userId: u }, data: { paymentStatus: "paid" } });
+    }
     return g;
   }
   const used = new Set<number>();
@@ -184,8 +193,11 @@ async function main() {
   await game("Smash Sports Club", "Badminton 1", at(3, 17), 1.0, 3.0, 4, owners[2].id, take("badminton", 3, 1.0, 3.0));
   await game("Seaview Sports Complex", "Padel Court", at(4, 18), 3.6, 4.8, 4, owners[4].id, take("padel", 1, 3.6, 4.8));
   await game("Court 9 Arena", "Padel Court 2", at(3, 16), 2.0, 4.2, 4, tariq.id, take("padel", 2, 2.0, 4.2)); // off-peak
-  // Tariq's empty off-peak slot, posted & waiting for players
-  await game("Court 9 Arena", "Futsal Pitch", at(2, 15), 1.5, 4.5, 10, tariq.id, []);
+  // Tariq's empty off-peak slots, posted & waiting for a player to host them
+  for (const [c, d, h] of [["Futsal Pitch", 2, 15], ["Padel Court 1", 1, 16], ["Padel Court 2", 3, 17]] as const) {
+    await clearWalkin(V["Court 9 Arena"].courts[c], at(d, h));
+    await db.slot.updateMany({ where: { courtId: V["Court 9 Arena"].courts[c], startsAt: at(d, h), status: "free" }, data: { status: "posted" } });
+  }
 
   // MatchPlay-filled off-peak bookings at Court 9 Arena
   await game("Court 9 Arena", "Padel Court 2", at(1, 16), 2.0, 4.2, 4, tariq.id, take("padel", 4, 2.0, 4.2));
@@ -198,7 +210,8 @@ async function main() {
 
   // Hamza's upcoming games (today): H1 padel 7 PM (result flow), H2 futsal 11 PM (fair teams / late cancel)
   const h1 = await game("Padel Republic", "Court C", at(0, 19), 2.8, 4.0, 4, hamza.id, [hamza.id, ...take("padel", 3, 2.9, 3.9)]);
-  const h2 = await game("Seaview Sports Complex", "Grand Pitch", at(0, 22), 1.8, 3.6, 10, hamza.id, [hamza.id, ...take("futsal", 9, 1.8, 3.6)]);
+  // H2 is hosted by another player (so Hamza can show a late cancel); H1 is Hamza's own game
+  const h2 = await game("Seaview Sports Complex", "Grand Pitch", at(0, 22), 1.8, 3.6, 10, owners[4].id, [...take("futsal", 9, 1.8, 3.6), hamza.id]);
   void full; void h1; void h2;
 
   // ---------- History: past completed games + rating history ----------

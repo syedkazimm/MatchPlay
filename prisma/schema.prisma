@@ -10,39 +10,40 @@ datasource db {
 // Enum-like fields are plain strings; tierBands is a JSON string.
 
 model User {
-  id         Int          @id @default(autoincrement())
-  name       String
-  role       String // PLAYER | VENUE | ADMIN
-  email        String?   @unique
-  passwordHash String    @default("")
+  id           Int             @id @default(autoincrement())
+  name         String
+  role         String // PLAYER | VENUE | ADMIN
+  email        String?         @unique
+  passwordHash String          @default("")
   sessions     Session[]
-  area       String
-  phone      String       @default("")
-  age        Int          @default(22)
-  plusActive Boolean      @default(false)
-  plusUntil  DateTime? // when Plus ends
-  selfSignup  Boolean     @default(false) // true only for accounts created through the public sign-up form
-  relJoined   Int         @default(0)
-  relAttended Int         @default(0)
-  createdAt  DateTime     @default(now())
-  sports     PlayerSport[]
-  venues     Venue[]
-  games      GamePlayer[]
-  payments   Payment[]
-  history    RatingHistory[]
+  area         String
+  phone        String          @default("")
+  age          Int             @default(22)
+  plusActive   Boolean         @default(false)
+  plusUntil    DateTime? // when Plus ends
+  selfSignup   Boolean         @default(false) // true only for accounts created through the public sign-up form
+  relJoined    Int             @default(0)
+  relAttended  Int             @default(0)
+  createdAt    DateTime        @default(now())
+  sports       PlayerSport[]
+  venues       Venue[]
+  games        GamePlayer[]
+  hosted       Game[]          @relation("GameHost")
+  payments     Payment[]
+  history      RatingHistory[]
 }
 
 model Sport {
-  id                   Int          @id @default(autoincrement())
-  slug                 String       @unique
+  id                   Int           @id @default(autoincrement())
+  slug                 String        @unique
   name                 String
-  emoji                String       @default("")
+  emoji                String        @default("")
   teamSize             Int // players per side
   format               String // 2v2, 5v5, 1v1...
   scoring              String // sets | goals
-  ratingScale          String       @default("1-5")
-  minPlayersToActivate Int          @default(40)
-  active               Boolean      @default(true)
+  ratingScale          String        @default("1-5")
+  minPlayersToActivate Int           @default(40)
+  active               Boolean       @default(true)
   tierBands            String // json [{name,min,max}]
   players              PlayerSport[]
   courts               Court[]
@@ -99,13 +100,13 @@ model Court {
 }
 
 model Slot {
-  id       Int      @id @default(autoincrement())
+  id       Int       @id @default(autoincrement())
   courtId  Int
   startsAt DateTime
   endsAt   DateTime
   isPeak   Boolean
-  status   String   @default("free") // free | held | booked
-  court    Court    @relation(fields: [courtId], references: [id])
+  status   String    @default("free") // free | posted (venue wants a host) | held | booked
+  court    Court     @relation(fields: [courtId], references: [id])
   games    Game[]
   bookings Booking[]
 }
@@ -126,13 +127,17 @@ model Game {
   venueId        Int
   courtId        Int
   slotId         Int
-  creatorId      Int
+  creatorId      Int // the host: the player who created the game
+  hostWallet     String? // JAZZCASH | EASYPAISA: where joiners send their share
+  hostAccount    String? // wallet account number, 03XXXXXXXXX
+  hostWhatsapp   String? // joiners send the payment screenshot here, 03XXXXXXXXX
   startsAt       DateTime
   minRating      Float
   maxRating      Float
   capacity       Int
   pricePerPlayer Int
   status         String       @default("open") // open|confirmed|cancelled|completed|disputed
+  creator        User         @relation("GameHost", fields: [creatorId], references: [id])
   sport          Sport        @relation(fields: [sportId], references: [id])
   venue          Venue        @relation(fields: [venueId], references: [id])
   court          Court        @relation(fields: [courtId], references: [id])
@@ -144,45 +149,45 @@ model Game {
 }
 
 model GamePlayer {
-  id            Int     @id @default(autoincrement())
+  id            Int      @id @default(autoincrement())
   gameId        Int
   userId        Int
   team          String? // A | B
-  paymentStatus String  @default("pending")
+  paymentStatus String   @default("pending") // host | pending (owes the host) | paid (host confirmed) | at_court (old)
   attended      Boolean?
-  game          Game    @relation(fields: [gameId], references: [id])
-  user          User    @relation(fields: [userId], references: [id])
+  game          Game     @relation(fields: [gameId], references: [id])
+  user          User     @relation(fields: [userId], references: [id])
 
   @@unique([gameId, userId])
 }
 
 model Payment {
-  id        Int      @id @default(autoincrement())
-  gameId    Int?
-  userId    Int
-  amount    Int
-  method    String // JAZZCASH | EASYPAISA
-  status    String // pending|paid|rejected|withdrawn|refund_due|refunded|forfeited
-  createdAt DateTime @default(now())
+  id          Int       @id @default(autoincrement())
+  gameId      Int?
+  userId      Int
+  amount      Int
+  method      String // JAZZCASH | EASYPAISA
+  status      String // pending|paid|rejected|withdrawn|refund_due|refunded|forfeited
+  createdAt   DateTime  @default(now())
   decidedAt   DateTime? // real time (not the demo clock) when the admin approved/rejected it, sent the refund, or the player withdrew it
   coversUntil DateTime? // Plus: when the membership this payment bought ends
-  game      Game?    @relation(fields: [gameId], references: [id])
-  user      User     @relation(fields: [userId], references: [id])
+  game        Game?     @relation(fields: [gameId], references: [id])
+  user        User      @relation(fields: [userId], references: [id])
 }
 
 model Result {
-  id           Int      @id @default(autoincrement())
-  gameId       Int      @unique
-  scoreAForA   Int? // team A's claim: A score
-  scoreBForA   Int?
-  scoreAForB   Int? // team B's claim
-  scoreBForB   Int?
-  scoreA       Int?
-  scoreB       Int?
-  confirmed    Boolean  @default(false)
-  disputed     Boolean  @default(false)
-  createdAt    DateTime @default(now())
-  game         Game     @relation(fields: [gameId], references: [id])
+  id         Int      @id @default(autoincrement())
+  gameId     Int      @unique
+  scoreAForA Int? // team A's claim: A score
+  scoreBForA Int?
+  scoreAForB Int? // team B's claim
+  scoreBForB Int?
+  scoreA     Int?
+  scoreB     Int?
+  confirmed  Boolean  @default(false)
+  disputed   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  game       Game     @relation(fields: [gameId], references: [id])
 }
 
 model RatingHistory {
@@ -209,10 +214,10 @@ model Fee {
 
 // Single-row table: the demo clock (offset in hours added to real "now")
 model DemoState {
-  id         Int      @id @default(1)
-  baseTime   DateTime // the fixed "now" of the demo
-  offsetHrs  Int      @default(0)
-  phoneView  Boolean  @default(true)
+  id        Int      @id @default(1)
+  baseTime  DateTime // the fixed "now" of the demo
+  offsetHrs Int      @default(0)
+  phoneView Boolean  @default(true)
 }
 
 model Session {
@@ -224,12 +229,12 @@ model Session {
 
 // Every date an admin changed by hand on the hidden date editor, so the original is never lost
 model DateEdit {
-  id        Int      @id @default(autoincrement())
+  id        Int       @id @default(autoincrement())
   adminId   Int
   model     String // User | Payment
   recordId  Int
   field     String // createdAt | decidedAt
   oldValue  DateTime?
   newValue  DateTime
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
 }

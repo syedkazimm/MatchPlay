@@ -1,7 +1,7 @@
 # MatchPlay · Find your game
 
 Skill-based matchmaking and court booking for any sport in Karachi. Demo web app (mobile-first, PWA-ready).
-Players join fair games and pay the venue at the court, the court is auto-booked when every spot is taken, and results update ratings. MatchPlay Plus and Venue Pro are paid by JazzCash transfer and approved by an admin.
+Players host games on free or venue-posted slots and collect each share in their own JazzCash or Easypaisa wallet; others join, pay the host and WhatsApp the screenshot, the host confirms or removes them, the court is auto-booked when every spot is taken, and results update ratings. MatchPlay Plus and Venue Pro are paid by JazzCash transfer and approved by an admin.
 
 ## Run it locally
 
@@ -39,13 +39,14 @@ In demo mode the **Demo** menu (top right) skips time ahead and resets the data.
 1. **Problem** – the sign-in page shows the WhatsApp mess and the three revenue streams.
 2. **Rate** – sign in as the player ▸ Profile: Padel Gold 3.4, Futsal Silver 2.6, Badminton Bronze 1.8, Box Cricket new.
 3. **Match** – Find a game ▸ Padel ▸ *Friday 8:00 PM, Court 9 Arena* (1 spot left, "Fits your level").
-4. **Join** – *Join game*. Nothing to pay now; the share is paid at the court.
+4. **Join and pay the host** – *Join game*. The host's wallet number and a WhatsApp button appear. Sign in as the host (named on the game page) to see *Payment received* and *Remove*.
 5. **Auto-book** – you were the last spot: the game flips to Confirmed, the court is booked, teams are balanced.
 6. **Fair teams** – Home or My games ▸ today's 10 PM futsal (two balanced teams).
 7. **Play and rate** – Demo ▸ *Skip ahead 6 hours*, open today's 7 PM padel, enter the score from your side. Then sign in as one of the opposing players (seeded players sign in as `firstname.lastname@matchplay.test`, password as above) and enter the same score; ratings update. Check the leaderboard.
 8. **No-show** – open the futsal game ▸ *Cancel my spot*: inside the 12-hour cutoff the spot reopens and reliability drops.
-9. **Venue** – sign out, sign in as the venue owner: dashboard, court calendar ("Post slot"), Venue Pro.
-10. **Admin** – sign out, sign in as admin: revenue streams, Box Cricket unlock, calculator, add a sport.
+9. **Host a game** – Create a game: Court 9 Arena's posted slots come first. Enter a wallet, account number and WhatsApp number.
+10. **Venue** – sign out, sign in as the venue owner: dashboard, court calendar ("Post slot" offers a slot to hosts, "Unpost" takes it back), Venue Pro.
+11. **Admin** – sign out, sign in as admin: revenue streams, Box Cricket unlock, calculator, add a sport.
 
 Made a mistake mid-demo? Demo ▸ **Reset demo data** (you stay signed in).
 

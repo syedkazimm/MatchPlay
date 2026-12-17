@@ -17,7 +17,8 @@ export default async function Games({ searchParams }: { searchParams: Promise<SP
   const me = await requireRole("PLAYER");
   const now = await getNow();
   const sports = await db.sport.findMany({ where: { active: true }, orderBy: { id: "asc" } });
-  const all = await gameViews({ status: { in: ["open", "confirmed"] }, startsAt: { gte: now, lte: new Date(now.getTime() + 8 * 864e5) } }, me);
+  // only games a player hosts; venues offer slots through Create a game instead
+  const all = await gameViews({ status: { in: ["open", "confirmed"] }, creator: { role: "PLAYER" }, startsAt: { gte: now, lte: new Date(now.getTime() + 8 * 864e5) } }, me);
   const fitOn = sp.fit !== "0";
   const kd = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: A.timezone });
   let list = all.filter((g) => g.players.length < g.capacity || g.joined);

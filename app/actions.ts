@@ -11,12 +11,13 @@ import { DEMO_MODE } from "@/lib/env";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { A, DEFAULT_TIERS, PLUS_MONTH_OPEN } from "@/lib/assumptions";
 import {
-  advanceTime, createGame, joinGame, approvePayment, rejectPayment, leaveGame, submitScore,
+  advanceTime, createGame, joinGame, postSlot, hostMarkPaid, hostRemovePlayer, approvePayment, rejectPayment, leaveGame, submitScore,
 } from "@/lib/booking";
 import { ratingFromAssessment } from "@/lib/rating";
 import { topUpSlots } from "@/lib/slots";
 import { fromKarachiInput } from "@/lib/format";
 import { plusIsActive } from "@/lib/payments";
+import { isWallet, pkMobile } from "@/lib/wallet";
 
 const refresh = () => revalidatePath("/", "layout");
 
@@ -160,31 +161,54 @@ export async function markRefunded(paymentId: number) {
   refresh();
 }
 
-// ---------- create game ----------
-async function assertOwnsCourt(ownerId: number, courtId: number) {
-  const court = await db.court.findFirst({ where: { id: courtId, venue: { ownerId } } });
-  if (!court) throw new Error("That court is not yours");
-}
+// ---------- create game (players host) ----------
+export type CreateGameState = { error: string };
 
-export async function createGameAction(fd: FormData) {
-  const me = await requireRole("PLAYER", "VENUE");
+export async function createGameAction(_prev: CreateGameState, fd: FormData): Promise<CreateGameState> {
+  const me = await requireRole("PLAYER");
   const courtId = Number(fd.get("courtId"));
   const startsAt = new Date(String(fd.get("startsAt")));
   const capacity = Number(fd.get("capacity"));
   const minRating = Number(fd.get("minRating"));
   const maxRating = Number(fd.get("maxRating"));
-  if (me.role === "VENUE") await assertOwnsCourt(me.id, courtId);
-  const g = await createGame({ courtId, startsAt, creatorId: me.id, minRating, maxRating, capacity });
+  const wallet = fd.get("hostWallet");
+  const account = pkMobile(String(fd.get("hostAccount") ?? ""));
+  const whatsapp = pkMobile(String(fd.get("hostWhatsapp") ?? ""));
+  if (!courtId || Number.isNaN(startsAt.getTime())) return { error: "Pick a free slot." };
+  if (!isWallet(wallet)) return { error: "Choose JazzCash or Easypaisa." };
+  if (!account) return { error: "Enter your wallet account number, for example 0300-1234567." };
+  if (!whatsapp) return { error: "Enter your WhatsApp number, for example 0300-1234567." };
+  if (!(minRating >= 1 && maxRating <= 5 && minRating <= maxRating)) return { error: "Set a level range between 1.0 and 5.0." };
+  let id: number;
+  try {
+    const g = await createGame({ courtId, startsAt, creatorId: me.id, minRating, maxRating, capacity, host: { wallet, account, whatsapp } });
+    id = g.id;
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Could not create the game." };
+  }
   refresh();
-  redirect(me.role === "VENUE" ? "/venue/calendar" : `/games/${g.id}`);
+  redirect(`/games/${id}`);
 }
 
-/** Venue posts an empty slot as an open game. */
-export async function postSlot(slotId: number, capacity: number, minRating: number, maxRating: number) {
+/** Venue offers an empty slot (or takes the offer back). Players see it in Create a game and host it. */
+export async function postSlotAction(slotId: number, posted: boolean) {
   const me = await requireRole("VENUE");
-  const slot = await db.slot.findUniqueOrThrow({ where: { id: slotId } });
-  await assertOwnsCourt(me.id, slot.courtId);
-  await createGame({ courtId: slot.courtId, startsAt: slot.startsAt, creatorId: me.id, minRating, maxRating, capacity });
+  const slot = await db.slot.findUniqueOrThrow({ where: { id: slotId }, include: { court: { include: { venue: true } } } });
+  if (slot.court.venue.ownerId !== me.id) throw new Error("That court is not yours");
+  await postSlot(slotId, posted);
+  refresh();
+}
+
+// ---------- host: payments from joiners ----------
+export async function hostMarkPaidAction(gameId: number, userId: number) {
+  const me = await requireRole("PLAYER");
+  await hostMarkPaid(gameId, me.id, userId);
+  refresh();
+}
+
+export async function hostRemoveAction(gameId: number, userId: number) {
+  const me = await requireRole("PLAYER");
+  await hostRemovePlayer(gameId, me.id, userId, await getNow());
   refresh();
 }
 

@@ -2,6 +2,8 @@ import { A } from "./assumptions";
 
 /** GamePlayer.paymentStatus for everyone who joined after pre-paying was dropped: they pay the venue at the court. */
 export const AT_COURT = "at_court";
+/** GamePlayer.paymentStatus of the player who created (hosts) the game: they collect the others' shares. */
+export const HOST = "host";
 
 /** Each player's share of the court price (rounded up to whole rupees), paid to the venue at the court. */
 export const sharePrice = (courtPrice: number, totalPlayers: number) => Math.ceil(courtPrice / totalPlayers);
